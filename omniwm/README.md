@@ -10,7 +10,9 @@ installed yourself is left for you to upgrade (its own updater, or
 
 ```sh
 ./install.sh     # or: ./install.sh --dry-run
-./install.sh --only omniwm   # everything but the Omarchy logo and the volume icon
+./install.sh --only omniwm   # OmniWM, Kadomo Menu entries, and workspace keys
+./install.sh --only rainbow-blinds-logo  # switch the logo on an existing setup
+./install.sh --only white-blinds-logo
 ./uninstall.sh
 ```
 
@@ -20,7 +22,7 @@ installed yourself is left for you to upgrade (its own updater, or
 | `kadomo-omniwm` | `~/.local/bin`: start, stop, status, theme, restore-borders, menu. A command that runs and exits; nothing of Kadomo's runs in the background |
 | Workspace keys | Ctrl+Option+Left / Right for previous / next workspace, in `~/.config/omniwm/settings.toml` |
 | Kadomo Menu | Services › OmniWM: Start, Stop, Match Theme Colors, Edit Settings, and OmniWM's keys in Keybinds (`~/.config/kadomo/menu/commands/omniwm.toml`) |
-| Omarchy logo | In OmniWM's menu bar, in place of the Apple logo (`~/.config/omniwm/shell/widgets/apple-menu`) |
+| Menu bar logo | Kadomo's custom logos use `~/.config/omniwm/shell/widgets/apple-menu` |
 | Volume icon | In OmniWM's menu bar, the speaker icon without the percentage (`~/.config/omniwm/shell/widgets/volume`) |
 
 macOS asks once to allow OmniWM under Privacy & Security › Accessibility and
@@ -36,23 +38,34 @@ installs started it with a login agent
 (`~/Library/LaunchAgents/tech.kadomo.omniwm-login.plist`); the installer and
 uninstaller remove it.
 
-## The Omarchy logo
+## Menu bar logo
 
-OmniWM's menu bar starts with the Apple logo, its built-in `apple-menu`
-widget. Kadomo puts the Omarchy logo there instead, the glyph Omarchy's own bar
-shows, in the bar's text color; clicking it still opens the Apple menu.
-`shell/apple-menu/init.luau` is the widget, and the installer copies it to
-`~/.config/omniwm/shell/widgets/apple-menu/`, where a widget takes the place
-of OmniWM's own of the same name. OmniWM picks it up without a restart, and
-OmniWM itself is not changed.
+When you pick Kadomo Core, the installer offers Omarchy, OmniWM's built-in
+Apple logo, solid Apple logos in rainbow and black, and Rainbow Blinds,
+White Blinds, or Black Blinds. New installs default to Omarchy. With `--yes`
+or `--only core`, use `--logo` with the value for your preferred design.
+Clicking any of the logos opens the Apple menu.
 
-The top-level installer asks which logo you want, Omarchy's or Apple's, once
-you have picked Kadomo Core (Omarchy's is the default; `--logo apple` chooses
-Apple's without asking). Choosing Apple's when Kadomo's Omarchy logo is already
-there takes it away again. Here, `./install.sh --only omniwm` leaves the logo
-as it is, and `./install.sh --only apple-logo` puts the Apple logo back. The
-uninstaller takes it away too, and the Apple logo comes back. An `apple-menu` widget of your own there is never replaced or removed:
-the widget's first line, `-- Kadomo:`, is how Kadomo knows its own.
+The solid Apple and blinds designs use 31 × 36 pixel PNGs with
+transparent backgrounds and scale to 12–18 points tall. The five gaps in each
+blinds design are transparent, so the bar shows through. The black designs
+are intended for light bars. The Apple menu button appears when OmniWM's bar
+replaces the macOS menu bar.
+
+From this directory, use `./install.sh --only KEY` to switch just the logo.
+
+| Logo | Top-level `--logo` value | OmniWM `--only` key |
+| --- | --- | --- |
+| Omarchy | `omarchy` | `logo` |
+| Built-in Apple | `apple` | `apple-logo` |
+| Colorful Apple | `colorful-apple` | `colorful-apple-logo` |
+| Rainbow Blinds | `rainbow-blinds` | `rainbow-blinds-logo` |
+| White Blinds | `white-blinds` | `white-blinds-logo` |
+| Black Apple | `black-apple` | `black-apple-logo` |
+| Black Blinds | `black-blinds` | `black-blinds-logo` |
+
+Uninstalling restores the built-in logo. Kadomo uses the `-- Kadomo:` marker
+on the widget's first line to identify widgets it can replace or remove.
 
 Because it takes the place of OmniWM's widget, a change OmniWM makes to its own
 `apple-menu` in a later release does not show while Kadomo's is there.

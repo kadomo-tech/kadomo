@@ -1,6 +1,6 @@
 #!/bin/bash
 # Removes what install.sh put in place: kadomo-omniwm and the Kadomo Menu
-# entries, the Omarchy logo in OmniWM's menu bar (the Apple logo comes back), its
+# entries, Kadomo's logo in OmniWM's menu bar (the Apple logo comes back), its
 # volume widget (the percentage comes back), and
 # the OmniWM login agent older installs left. (What they
 # installed for AeroSpace is remove-aerospace.sh's.) OmniWM's border goes back to
@@ -80,10 +80,10 @@ if [[ -e "$OMNIWM_WORKSPACE_KEYS" ]]; then
     else run "$HERE/bin/kadomo-omniwm" restore-workspace-keys || echo "  !  could not take OmniWM's workspace keys off" >&2; fi
 fi
 
-# The Omarchy logo; OmniWM shows its Apple logo again. An apple-menu widget of yours stays.
+# Remove Kadomo's apple-menu widget so OmniWM uses its built-in logo.
 if omniwm_logo_ours; then
     logo_dir="$(dirname "$OMNIWM_LOGO_WIDGET")"
-    echo "  -  ${logo_dir/#$HOME/~} (the Omarchy logo; the Apple logo comes back)"
+    echo "  -  ${logo_dir/#$HOME/~} (restore OmniWM's built-in Apple logo)"
     run omniwm_logo_remove
 fi
 # The volume as a speaker icon alone; OmniWM's own, with the percentage, is back.

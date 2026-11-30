@@ -57,7 +57,7 @@ Pick any mix of these when you install. **Kadomo Core** is on by default.
 
 | Category | Includes |
 | --- | --- |
-| 🧩 **Kadomo Core** | Kadomo Menu (launcher), [OmniWM](https://github.com/BarutSRB/OmniWM) tiling window manager with its own menu bar (the Omarchy logo or Apple's, which the installer asks you to choose, and the volume as a speaker icon without the percentage, unless you turn it off), the Ghostty terminal, btop, htop, the Starship prompt, the theme manager and its themes, and Homebrew if you don't have it |
+| 🧩 **Kadomo Core** | Kadomo Menu (launcher), [OmniWM](https://github.com/BarutSRB/OmniWM) tiling window manager with a choice of [menu bar logos](omniwm/README.md#menu-bar-logo) and a speaker icon for volume, the Ghostty terminal, btop, htop, the Starship prompt, the theme manager and its themes, and Homebrew if you don't have it |
 | 🛠 **Developer** | Neovim set up as an IDE for Java, JavaScript/TypeScript, Node, and AWS ([LazyVim](https://www.lazyvim.org)), Node.js, Java 25 (Temurin), Rancher Desktop, and VS Code in your theme's colors |
 | 🤖 **AI** | GitHub Copilot in Neovim, and [Claude Code](https://code.claude.com) with its Neovim integration ([details](neovim/README.md#the-ai-tools)) |
 | 🎮 **Gaming** | Moonlight, plus a mouse profile with no acceleration that applies only inside Moonlight (LinearMouse) |
@@ -110,6 +110,7 @@ KADOMO_REF=0.1.2 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/ka
 | *(none)* | Menus: pick categories or single items, review, install |
 | `--yes` | Installs Kadomo Core without asking anything |
 | `--only LIST` | Installs these categories without asking: `core`, `developer`, `ai`, `gaming`, `other` |
+| `--logo WHICH` | Sets the OmniWM menu bar logo for Kadomo Core. Choose `omarchy`, `apple`, `colorful-apple`, `rainbow-blinds`, `white-blinds`, `black-apple`, or `black-blinds`. |
 | `--version` | Prints the Kadomo version |
 
 To update, run the install command again. It downloads the new version and

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Checks kadomo-omniwm's workspace keys and theme colors, and the Omarchy
-# logo's widget, in a throwaway HOME. OmniWM is not
+# Checks kadomo-omniwm's workspace keys, theme colors, and widgets in a
+# throwaway HOME. OmniWM is not
 # started, and no real setting is read or changed.
 #
 # Usage: omniwm/tests/test.sh
@@ -203,6 +203,63 @@ check "an apple-menu widget of yours is not replaced" not logo omniwm_logo_insta
 check "  and stays as it was" same "$L" "$W/yours.luau"
 logo omniwm_logo_remove
 check "  and uninstalling leaves it" same "$L" "$W/yours.luau"
+
+echo "The colorful Apple logo"
+logo_setup colorful
+C="$OW/shell/colorful-apple-menu"; P="$(dirname "$L")/kadomo-colorful-apple.png"
+logo omniwm_logo_install
+check "it replaces Kadomo's Omarchy widget" logo omniwm_logo_install colorful-apple
+check "  with the colorful widget" same "$L" "$C/init.luau"
+check "  and its package-local image" same "$P" "$C/kadomo-colorful-apple.png"
+check "  and the shared Apple menu button" same "$(dirname "$L")/kadomo-image-button.luau" "$C/kadomo-image-button.luau"
+check "  which opens the Apple menu" grep -q '"menu apple"' "$(dirname "$L")/kadomo-image-button.luau"
+check "it counts as up to date" logo omniwm_logo_up_to_date colorful-apple
+check "it is identified as the colorful option" test "$(logo omniwm_logo_current)" = colorful-apple
+rm -f -- "$P"
+check "a missing image needs a reinstall" not logo omniwm_logo_up_to_date colorful-apple
+check "reinstalling repairs the image" logo omniwm_logo_install colorful-apple
+check "  and counts as up to date again" logo omniwm_logo_up_to_date colorful-apple
+check "switching to Omarchy succeeds" logo omniwm_logo_install
+check "  and restores the Omarchy widget" logo omniwm_logo_up_to_date omarchy
+check "  with the PNG removed" test ! -e "$P"
+logo omniwm_logo_install colorful-apple
+check "restoring the built-in logo removes both files" logo omniwm_logo_remove
+check "  and the empty widget folder" test ! -e "$(dirname "$L")"
+
+logo_setup colorful-yours
+mkdir -p "$(dirname "$L")"; printf -- '-- my own apple menu\n' >"$L"
+check "a custom widget blocks the colorful option" not logo omniwm_logo_install colorful-apple
+check "  before copying the PNG" test ! -e "$(dirname "$L")/kadomo-colorful-apple.png"
+
+echo "The Apple blinds logos"
+logo_setup blinds
+D="$(dirname "$L")"
+check "Rainbow Blinds installs its widget and image" logo omniwm_logo_install rainbow-blinds
+check "  and counts as up to date" logo omniwm_logo_up_to_date rainbow-blinds
+check "  with its own widget identity" test "$(logo omniwm_logo_current)" = rainbow-blinds
+check "White Blinds replaces Rainbow Blinds" logo omniwm_logo_install white-blinds
+check "  and counts as up to date" logo omniwm_logo_up_to_date white-blinds
+check "  with its own widget identity" test "$(logo omniwm_logo_current)" = white-blinds
+check "  and removes the previous PNG" test ! -e "$D/kadomo-rainbow-blinds.png"
+rm -f -- "$D/kadomo-image-button.luau"
+check "a missing shared button needs a reinstall" not logo omniwm_logo_up_to_date white-blinds
+check "  while retaining the selected logo" test "$(logo omniwm_logo_current)" = white-blinds
+check "  and reinstalling repairs the button" logo omniwm_logo_install white-blinds
+check "restoring the built-in logo removes the blinds widget and assets" logo omniwm_logo_remove
+check "  and the empty widget folder" test ! -e "$D"
+
+echo "The black Apple logos"
+logo_setup black
+D="$(dirname "$L")"
+check "Black Apple installs its widget and PNG" logo omniwm_logo_install black-apple
+check "  and counts as up to date" logo omniwm_logo_up_to_date black-apple
+check "  with its own widget identity" test "$(logo omniwm_logo_current)" = black-apple
+check "Black Blinds replaces Black Apple" logo omniwm_logo_install black-blinds
+check "  and counts as up to date" logo omniwm_logo_up_to_date black-blinds
+check "  with its own widget identity" test "$(logo omniwm_logo_current)" = black-blinds
+check "  and removes the solid black PNG" test ! -e "$D/kadomo-black-apple.png"
+check "restoring the built-in logo removes Black Blinds" logo omniwm_logo_remove
+check "  and the empty widget folder" test ! -e "$D"
 
 echo "The volume icon"
 logo_setup volume; V="$H/.config/omniwm/shell/widgets/volume/init.luau"

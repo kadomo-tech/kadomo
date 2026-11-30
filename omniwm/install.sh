@@ -12,9 +12,8 @@
 #                                             OmniWM's keys under Keybinds
 #   ~/.config/omniwm/settings.toml            Ctrl+Option+Left / Right for previous / next
 #                                             workspace, when those are free
-#   ~/.config/omniwm/shell/widgets/apple-menu the Omarchy logo in OmniWM's menu bar, in
-#                                             place of the Apple logo (still opens the
-#                                             Apple menu); an apple-menu widget of yours stays
+#   ~/.config/omniwm/shell/widgets/apple-menu Kadomo's choice of logo in OmniWM's
+#                                             menu bar (still opens the Apple menu)
 #   ~/.config/omniwm/shell/widgets/volume     the speaker icon alone for the volume, without
 #                                             the percentage; a volume widget of yours stays
 # Nothing of Kadomo's runs at login: OmniWM starts itself, once you turn that on
@@ -27,12 +26,17 @@
 # one Kadomo installed is upgraded to it.
 #
 # Usage: ./install.sh [--dry-run] [--only LIST]
-#   --only LIST   only these, comma-separated (the default is all three):
+#   --only LIST   only these, comma-separated (default: omniwm,logo,volume):
 #                 omniwm  OmniWM, kadomo-omniwm, the menu entries, the keys
-#                 logo    the Omarchy logo; leave it out to keep the Apple logo
-#                 apple-logo  the Apple logo: takes Kadomo's Omarchy logo away
-#                         again (not part of the default; not with logo)
+#                 logo    the Omarchy logo
+#                 colorful-apple-logo  the colorful Apple logo
+#                 rainbow-blinds-logo  the rainbow Apple logo with shutter gaps
+#                 white-blinds-logo  the white Apple logo with shutter gaps
+#                 black-apple-logo  the solid black Apple logo
+#                 black-blinds-logo  the black Apple logo with shutter gaps
+#                 apple-logo  restore OmniWM's built-in Apple logo
 #                 volume  the volume as a speaker icon alone; leave it out to keep the percentage
+#                 Choose at most one logo key.
 #
 # Runs on the Bash 3.2 that ships with macOS. Undo it with ./uninstall.sh.
 set -euo pipefail
@@ -42,25 +46,35 @@ OMNIWM_SOURCE_BIN="$HERE/bin"
 source "$HERE/omniwm.sh"
 DRY_RUN=0
 ONLY="omniwm,logo,volume"
+ONLY_KEYS=(omniwm "${OMNIWM_LOGO_KEYS[@]}" volume)
 
 while (($#)); do
     case "$1" in
         --dry-run) DRY_RUN=1 ;;
         --only)
-            [[ -n "${2:-}" ]] || { echo "--only needs a list: omniwm, logo, apple-logo, volume" >&2; exit 2; }
-            ONLY="$2"; shift
-            for key in ${ONLY//,/ }; do
-                case "$key" in omniwm|logo|apple-logo|volume) ;; *) echo "Unknown key for --only: $key (known: omniwm, logo, apple-logo, volume)" >&2; exit 2 ;; esac
+            [[ -n "${2:-}" ]] || { echo "--only choices: ${ONLY_KEYS[*]}" >&2; exit 2; }
+            read -r -a keys <<<"${2//,/ }"
+            ONLY=""; shift
+            for key in ${keys[@]+"${keys[@]}"}; do
+                [[ " ${ONLY_KEYS[*]} " == *" $key "* ]] || { echo "Unknown key for --only: $key (known: ${ONLY_KEYS[*]})" >&2; exit 2; }
+                ONLY="${ONLY:+$ONLY,}$key"
             done
-            [[ ",$ONLY," != *",logo,"* || ",$ONLY," != *",apple-logo,"* ]] \
-                || { echo "--only takes logo or apple-logo, not both" >&2; exit 2; }
+            [[ -n "$ONLY" ]] || { echo "--only choices: ${ONLY_KEYS[*]}" >&2; exit 2; }
             ;;
-        -h|--help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Unknown option: $1 (try --help)" >&2; exit 2 ;;
     esac
     shift
 done
 wants() { [[ ",$ONLY," == *",$1,"* ]]; }
+
+logo_choice=""
+for ((i=0; i<${#OMNIWM_LOGO_KEYS[@]}; i++)); do
+    wants "${OMNIWM_LOGO_KEYS[i]}" || continue
+    [[ -z "$logo_choice" ]] || { echo "--only takes at most one logo key" >&2; exit 2; }
+    logo_choice="${OMNIWM_LOGO_OPTIONS[i]}"
+    logo_label="${OMNIWM_LOGO_LABELS[i]}"
+done
 
 run() { if ((DRY_RUN)); then echo "    would run: $*"; else "$@"; fi; }
 
@@ -141,31 +155,22 @@ if wants omniwm; then
     fi
 fi
 
-# The Omarchy logo, after OmniWM's first start has made its shell folder.
-if wants logo; then
+# Set the logo after OmniWM's first start has made its shell folder.
+logo_status=0
+if [[ -n "$logo_choice" ]]; then
     logo_dir="$(dirname "$OMNIWM_LOGO_WIDGET")"; logo_dir="${logo_dir/#$HOME/~}"
-    if omniwm_logo_up_to_date; then
-        echo "  =  the Omarchy logo in OmniWM's menu bar (already there)"
-    elif [[ -e "$OMNIWM_LOGO_WIDGET" ]] && ! omniwm_logo_ours; then
-        echo "  =  $logo_dir is your own widget; it stays, and the Omarchy logo is left out"
-    else
-        echo "  +  the Omarchy logo in OmniWM's menu bar ($logo_dir, in place of the Apple logo)"
-        run omniwm_logo_install || echo "  !  could not put the Omarchy logo in OmniWM's menu bar" >&2
-    fi
-fi
-
-# The Apple logo back: Kadomo's Omarchy logo goes, and OmniWM shows its own
-# again. An apple-menu widget of yours stays.
-if wants apple-logo; then
-    logo_dir="$(dirname "$OMNIWM_LOGO_WIDGET")"; logo_dir="${logo_dir/#$HOME/~}"
-    if omniwm_logo_ours; then
-        echo "  -  $logo_dir (the Omarchy logo; the Apple logo comes back)"
-        run omniwm_logo_remove || echo "  !  could not put the Apple logo back in OmniWM's menu bar" >&2
-    elif [[ -e "$OMNIWM_LOGO_WIDGET" ]]; then
+    if omniwm_widget_yours apple-menu; then
         echo "  =  $logo_dir is your own widget; it stays"
+    elif [[ "$logo_choice" == apple ]] && omniwm_logo_ours; then
+        echo "  -  $logo_dir (restore the $logo_label)"
+        run omniwm_logo_remove || logo_status=1
+    elif [[ "$logo_choice" == apple ]] || omniwm_logo_up_to_date "$logo_choice"; then
+        echo "  =  the $logo_label in OmniWM's menu bar (already there)"
     else
-        echo "  =  the Apple logo in OmniWM's menu bar (already there)"
+        echo "  +  the $logo_label in OmniWM's menu bar ($logo_dir)"
+        run omniwm_logo_install "$logo_choice" || logo_status=1
     fi
+    ((logo_status == 0)) || echo "  !  could not set the $logo_label in OmniWM's menu bar" >&2
 fi
 
 # The volume as the speaker icon alone, without the percentage.
@@ -188,4 +193,4 @@ if ((${#todo[@]})); then
     done
 fi
 ((DRY_RUN)) && echo "Dry run: nothing was changed."
-exit 0
+exit "$logo_status"

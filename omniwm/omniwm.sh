@@ -18,13 +18,18 @@ OMNIWM_SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/omniwm/settings.toml"
 
 # Kadomo's widgets for OmniWM's menu bar, each in the shell's top-level widgets
 # folder, where OmniWM uses it over its own widget of the same name: apple-menu
-# (the Omarchy logo in place of the Apple logo) and volume (the speaker icon
+# (a Kadomo logo for the Apple menu) and volume (the speaker icon
 # without the percentage). A widget's first line marks it as Kadomo's, so a
 # widget of yours by that name is never replaced or removed.
 OMNIWM_WIDGETS_SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/shell"
 OMNIWM_WIDGETS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omniwm/shell/widgets"
 OMNIWM_LOGO_SOURCE="$OMNIWM_WIDGETS_SOURCE/apple-menu/init.luau"
 OMNIWM_LOGO_WIDGET="$OMNIWM_WIDGETS_DIR/apple-menu/init.luau"
+OMNIWM_IMAGE_LOGO_SOURCE="$OMNIWM_WIDGETS_SOURCE/colorful-apple-menu"
+OMNIWM_IMAGE_LOGO_MODULE="kadomo-image-button.luau"
+OMNIWM_LOGO_OPTIONS=(omarchy apple colorful-apple rainbow-blinds white-blinds black-apple black-blinds)
+OMNIWM_LOGO_KEYS=(logo apple-logo colorful-apple-logo rainbow-blinds-logo white-blinds-logo black-apple-logo black-blinds-logo)
+OMNIWM_LOGO_LABELS=("Omarchy logo" "Built-in Apple logo" "Colorful Apple logo" "Rainbow Blinds" "White Blinds" "Black Apple logo" "Black Blinds")
 OMNIWM_VOLUME_WIDGET="$OMNIWM_WIDGETS_DIR/volume/init.luau"
 
 # One <key>|<value> line per fact: cask (Kadomo installed OmniWM with Homebrew).
@@ -97,28 +102,103 @@ omniwm_widget_up_to_date() { cmp -s "$OMNIWM_WIDGETS_SOURCE/$1/init.luau" "$OMNI
 # Whether a widget of yours named $1 is there, which Kadomo leaves alone.
 omniwm_widget_yours() { [[ -e "$OMNIWM_WIDGETS_DIR/$1/init.luau" ]] && ! omniwm_widget_ours "$1"; }
 
-# Puts Kadomo's widget $1 in place; OmniWM picks it up by itself. Returns 1,
-# and changes nothing, when a widget of yours by that name is there.
-omniwm_widget_install() {
-    local file="$OMNIWM_WIDGETS_DIR/$1/init.luau"
+# Puts Kadomo's widget $1 in place. A source init file and asset paths can
+# follow the widget name. Publish the assets before activating init.luau.
+omniwm_widget_install() (
+    local dir="$OMNIWM_WIDGETS_DIR/$1" init="${2:-$OMNIWM_WIDGETS_SOURCE/$1/init.luau}" file name stage
     if omniwm_widget_yours "$1"; then return 1; fi
-    mkdir -p "$(dirname "$file")"
-    cp "$OMNIWM_WIDGETS_SOURCE/$1/init.luau" "$file.tmp"
-    mv "$file.tmp" "$file"
-}
+    mkdir -p "$dir" || return 1
+    stage="$(mktemp -d "$dir/.kadomo-widget.XXXXXX")" || return 1
+    trap 'rm -rf -- "$stage"' EXIT
+    shift
+    if (($#)); then shift; fi
+    [[ ! -d "$dir/init.luau" ]] && install -m 644 "$init" "$stage/init.luau" || return 1
+    for file in "$@"; do
+        name="${file##*/}"
+        [[ ! -d "$dir/$name" ]] && install -m 644 "$file" "$stage/$name" || return 1
+    done
+    for file in "$@"; do
+        name="${file##*/}"
+        mv -f -- "$stage/$name" "$dir/$name" || return 1
+    done
+    mv -f -- "$stage/init.luau" "$dir/init.luau"
+)
 # Takes Kadomo's widget $1 away, so OmniWM's own is back; one of yours stays.
 omniwm_widget_remove() {
     local file="$OMNIWM_WIDGETS_DIR/$1/init.luau"
     omniwm_widget_ours "$1" || return 0
-    rm -f -- "$file"
+    shift
+    rm -f -- "$file" "$@" || return 1
     rmdir "$(dirname "$file")" 2>/dev/null || true
 }
 
-# The Omarchy logo, Kadomo's apple-menu widget.
+# Kadomo's apple-menu widget. Older Kadomo widgets used the Omarchy logo.
+omniwm_logo_option_index() {
+    local i
+    for ((i=0; i<${#OMNIWM_LOGO_OPTIONS[@]}; i++)); do
+        if [[ "${OMNIWM_LOGO_OPTIONS[i]}" == "$1" ]]; then printf '%s' "$i"; return 0; fi
+    done
+    return 1
+}
 omniwm_logo_ours() { omniwm_widget_ours apple-menu; }
-omniwm_logo_up_to_date() { omniwm_widget_up_to_date apple-menu; }
-omniwm_logo_install() { omniwm_widget_install apple-menu; }
-omniwm_logo_remove() { omniwm_widget_remove apple-menu; }
+omniwm_logo_current() {
+    local mark i
+    if ! omniwm_logo_ours; then printf apple; return; fi
+    mark="$(head -n 1 "$OMNIWM_LOGO_WIDGET")"
+    for ((i=0; i<${#OMNIWM_LOGO_OPTIONS[@]}; i++)); do
+        if [[ "$mark" == "-- Kadomo: ${OMNIWM_LOGO_LABELS[i]}" ]]; then
+            printf '%s' "${OMNIWM_LOGO_OPTIONS[i]}"
+            return 0
+        fi
+    done
+    printf omarchy
+}
+omniwm_image_logo_init() {
+    omniwm_logo_option_index "$1" >/dev/null || return 1
+    case "$1" in
+        omarchy|apple) return 1 ;;
+        colorful-apple) printf '%s/init.luau' "$OMNIWM_IMAGE_LOGO_SOURCE" ;;
+        *) printf '%s/%s.luau' "$OMNIWM_IMAGE_LOGO_SOURCE" "$1" ;;
+    esac
+}
+omniwm_logo_up_to_date() {
+    local choice="${1:-omarchy}" dir="${OMNIWM_LOGO_WIDGET%/*}" init image
+    if [[ "$choice" == omarchy ]]; then
+        cmp -s "$OMNIWM_LOGO_SOURCE" "$OMNIWM_LOGO_WIDGET"
+        return
+    fi
+    init="$(omniwm_image_logo_init "$choice")" || return 1
+    image="kadomo-$choice.png"
+    cmp -s "$init" "$OMNIWM_LOGO_WIDGET" &&
+        cmp -s "$OMNIWM_IMAGE_LOGO_SOURCE/$image" "$dir/$image" &&
+        cmp -s "$OMNIWM_IMAGE_LOGO_SOURCE/$OMNIWM_IMAGE_LOGO_MODULE" "$dir/$OMNIWM_IMAGE_LOGO_MODULE"
+}
+omniwm_logo_change() (
+    local choice="$1" lock="$OMNIWM_WIDGETS_DIR/.kadomo-apple-menu.lock" dir="${OMNIWM_LOGO_WIDGET%/*}"
+    local init option obsolete=()
+    if [[ "$choice" == apple ]] && ! omniwm_logo_ours; then return 0; fi
+    mkdir -p "$OMNIWM_WIDGETS_DIR" || return 1
+    # Keep another installer from removing the PNG while this one publishes the widget.
+    /usr/bin/shlock -f "$lock" -p "$$" || return 1
+    trap 'rm -f -- "$lock"' EXIT
+    for option in "${OMNIWM_LOGO_OPTIONS[@]}"; do
+        [[ "$option" == "$choice" || "$option" == omarchy || "$option" == apple ]] || obsolete+=("$dir/kadomo-$option.png")
+    done
+    if [[ "$choice" == apple || "$choice" == omarchy ]]; then obsolete+=("$dir/$OMNIWM_IMAGE_LOGO_MODULE"); fi
+    if [[ "$choice" == apple ]]; then
+        omniwm_widget_remove apple-menu "${obsolete[@]}"
+        return
+    elif [[ "$choice" == omarchy ]]; then
+        omniwm_widget_install apple-menu || return 1
+    else
+        init="$(omniwm_image_logo_init "$choice")" || return 1
+        omniwm_widget_install apple-menu "$init" "$OMNIWM_IMAGE_LOGO_SOURCE/$OMNIWM_IMAGE_LOGO_MODULE" \
+            "$OMNIWM_IMAGE_LOGO_SOURCE/kadomo-$choice.png" || return 1
+    fi
+    rm -f -- "${obsolete[@]}"
+)
+omniwm_logo_install() { omniwm_logo_change "${1:-omarchy}"; }
+omniwm_logo_remove() { omniwm_logo_change apple; }
 
 omniwm_record() {
     mkdir -p "$OMNIWM_STATE_DIR"

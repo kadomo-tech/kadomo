@@ -2,10 +2,9 @@
 # Installs Kadomo. Pick what to set up by category, or go through every item
 # under Advanced; nothing is installed until you confirm the review.
 #   Kadomo Core   Homebrew (when it is not here yet), Kadomo Menu and its
-#                 font, the OmniWM window manager (with the Omarchy logo in
-#                 its menu bar or Apple's, which you choose, and the volume as
-#                 a speaker icon without the percentage), Ghostty, btop, htop,
-#                 the Starship prompt, and the theme manager with its themes
+#                 font, OmniWM (with a choice of menu bar logo and a speaker
+#                 icon for volume), Ghostty, btop, htop, the Starship prompt,
+#                 and the theme manager with its themes
 #                                                             (on by default)
 #   Developer     Neovim, Kadomo's Vim and Neovim settings, and Neovim set
 #                 up as an IDE for Java, JavaScript/TypeScript, Node, and AWS
@@ -21,12 +20,13 @@
 # SketchyBar (OmniWM's own menu bar replaces it) is removed first. Remove
 # everything again with ./uninstall.sh.
 #
-# Usage: ./install.sh [--yes | --only LIST] [--logo omarchy|apple] | --version
+# Usage: ./install.sh [--yes | --only LIST] [--logo WHICH] | --version
 #   --yes         ask nothing, and install Kadomo Core
 #   --only LIST   ask nothing, and install these categories, comma-separated:
 #                 core, developer, ai, gaming, other
-#   --logo WHICH  the logo in OmniWM's menu bar: omarchy (the default) or
-#                 apple, which also takes an Omarchy logo Kadomo put there away
+#   --logo WHICH  OmniWM's menu bar logo: omarchy (default on new installs),
+#                 apple, colorful-apple, rainbow-blinds, white-blinds,
+#                 black-apple, or black-blinds.
 #   --version     print the Kadomo version (from VERSION) and exit
 #
 # Without a checkout, like Homebrew's installer (KADOMO_REF picks a released
@@ -140,7 +140,7 @@ export KADOMO_INSTALL_CMD="${KADOMO_INSTALL_CMD:-./install.sh}" KADOMO_UNINSTALL
 KADOMO_VERSION="$(cat "$ROOT/VERSION")"
 ASSUME_YES=0
 ONLY_CATS=""
-# The logo in OmniWM's menu bar: omarchy or apple; empty until chosen.
+# The logo in OmniWM's menu bar, empty until chosen.
 LOGO_CHOICE=""
 
 source "$ROOT/lib/tui.sh"
@@ -172,7 +172,8 @@ while (($#)); do
             done
             ;;
         --logo)
-            case "${2:-}" in omarchy|apple) LOGO_CHOICE="$2" ;; *) die "--logo needs omarchy or apple" ;; esac
+            omniwm_logo_option_index "${2:-}" >/dev/null || die "--logo choices: ${OMNIWM_LOGO_OPTIONS[*]}"
+            LOGO_CHOICE="$2"
             shift
             ;;
         --version|-v) echo "$KADOMO_VERSION"; exit 0 ;;
@@ -195,7 +196,7 @@ ITEMS=(
     "Kadomo Core|kadomo-menu|font|JetBrainsMono Nerd Font|for the launcher and VS Code's terminal; 7 MB from GitHub"
     "Kadomo Core|kadomo-menu|start|Start Kadomo Menu|opens it now; it starts at login by default"
     "Kadomo Core|omniwm|omniwm|OmniWM|window manager: scrolling and tiling, its border in the theme's colors, its own menu bar"
-    "Kadomo Core|omniwm|logo|Omarchy logo|in OmniWM's menu bar, in place of the Apple logo; you choose which after picking"
+    "Kadomo Core|omniwm|logo|Menu bar logo|choose the logo for OmniWM's Apple menu button"
     "Kadomo Core|omniwm|volume|Volume icon only|OmniWM's menu bar shows the speaker icon without the percentage"
     "Kadomo Core|apps|ghostty|Ghostty|terminal app, from Homebrew"
     "Kadomo Core|dotfiles|ghostty|Ghostty config|~/.config/ghostty; a different file there is backed up"
@@ -256,8 +257,8 @@ for ((i=0; i<N; i++)); do
             ;;
         omniwm:logo)
             if ! omniwm_supported; then present=1; ITEM_DETAIL[i]="not on this Mac: OmniWM $(omniwm_requirement)"
-            elif omniwm_logo_up_to_date; then present=1
-            elif [[ -e "$OMNIWM_LOGO_WIDGET" ]] && ! omniwm_logo_ours; then
+            elif omniwm_logo_up_to_date "$(omniwm_logo_current)"; then present=1
+            elif omniwm_widget_yours apple-menu; then
                 ITEM_DETAIL[i]="your own apple-menu widget is in OmniWM's shell folder; it stays, so this does nothing"
             fi
             ;;
@@ -452,63 +453,67 @@ advanced() {
 
 # --- the menu bar logo -------------------------------------------------------------
 
-# The Omarchy logo's row in ITEMS.
+# The menu bar logo's row in ITEMS.
 LOGO_ITEM=-1
 for ((i=0; i<N; i++)); do [[ "${ITEM_COMPONENT[i]}:${ITEM_KEY[i]}" != omniwm:logo ]] || LOGO_ITEM=$i; done
 
 # Whether Kadomo can change the logo on this Mac: OmniWM runs here, and no
 # apple-menu widget of yours is in its shell folder.
-logo_choosable() { omniwm_supported && { [[ ! -e "$OMNIWM_LOGO_WIDGET" ]] || omniwm_logo_ours; }; }
+logo_choosable() { omniwm_supported && ! omniwm_widget_yours apple-menu; }
 # Whether to ask which logo: Kadomo Core is picked and the logo can change.
 logo_asked() { [[ "$(category_mark 0)" != ' ' ]] && logo_choosable; }
-# Whether the Apple logo was chosen while Kadomo's Omarchy logo is there, so it goes.
-logo_removal() { [[ "$LOGO_CHOICE" == apple ]] && logo_choosable && omniwm_logo_ours; }
 
-# Turns the Omarchy logo item on or off for the choice. One already up to date
-# stays off, as there is nothing to do, unless you turned it on under Advanced.
+# Pick the component's logo action. An up-to-date widget can still be selected
+# under Advanced. Restoring the built-in logo is an action when Kadomo owns the widget.
 apply_logo_choice() {
-    ((LOGO_ITEM >= 0)) || return 0
-    if [[ "$LOGO_CHOICE" == apple ]]; then ITEM_ON[LOGO_ITEM]=0
-    elif ((ITEM_PRESENT[LOGO_ITEM] == 0)); then ITEM_ON[LOGO_ITEM]=1; fi
+    local option
+    option="$(omniwm_logo_option_index "$LOGO_CHOICE")" || return 1
+    ITEM_KEY[LOGO_ITEM]="${OMNIWM_LOGO_KEYS[option]}"
+    if [[ "$LOGO_CHOICE" == apple ]]; then
+        ITEM_ON[LOGO_ITEM]=0
+        if omniwm_logo_ours; then ITEM_ON[LOGO_ITEM]=1; fi
+    elif ! omniwm_logo_up_to_date "$LOGO_CHOICE"; then
+        ITEM_ON[LOGO_ITEM]=1
+    fi
 }
 
 draw_logo_choice() {
-    local cursor="$1" n mark labels=("Omarchy logo" "Apple logo") details=()
-    details[0]="the glyph Omarchy's bar shows; clicking it still opens the Apple menu"
-    if omniwm_logo_ours; then details[1]="macOS's own; the Omarchy logo Kadomo put there goes"
-    else details[1]="macOS's own, as OmniWM shows it"; fi
+    local cursor="$1" n mark
+    local details=("Omarchy's glyph in the bar's text color" "the default Apple symbol" "the classic rainbow-striped Apple logo"
+        "rainbow Apple logo with shutter gaps" "white Apple logo with shutter gaps"
+        "solid black Apple logo for light bars" "black Apple logo with shutter gaps")
     clear_screen; banner
     printf "  Which logo should OmniWM's menu bar show?\n\n"
-    for ((n=0; n<2; n++)); do
+    for ((n=0; n<${#OMNIWM_LOGO_OPTIONS[@]}; n++)); do
         mark=' '; ((n != cursor)) || mark='•'
-        if ((n == cursor)); then printf '%s > (%s) %-13s %s%s\n' "$CYAN" "$mark" "${labels[n]}" "${details[n]}" "$RESET"
-        else printf '   (%s) %-13s %s%s%s\n' "$mark" "${labels[n]}" "$DIM" "${details[n]}" "$RESET"; fi
+        if ((n == cursor)); then printf '%s > (%s) %-19s %s%s\n' "$CYAN" "$mark" "${OMNIWM_LOGO_LABELS[n]}" "${details[n]}" "$RESET"
+        else printf '   (%s) %-19s %s%s%s\n' "$mark" "${OMNIWM_LOGO_LABELS[n]}" "$DIM" "${details[n]}" "$RESET"; fi
     done
     printf '\n  %s↑/↓ move · Enter choose · Esc back%s\n' "$DIM" "$RESET"
 }
 
 # Asks which logo, starting on the current one. Returns 0 once chosen, 1 to go back.
 choose_logo() {
-    local cursor=1
-    if ((LOGO_ITEM >= 0 && ITEM_ON[LOGO_ITEM])); then cursor=0
-    elif [[ -n "$LOGO_CHOICE" ]]; then [[ "$LOGO_CHOICE" == apple ]] || cursor=0
-    elif omniwm_logo_ours; then cursor=0; fi
+    local cursor preferred="$LOGO_CHOICE" count=${#OMNIWM_LOGO_OPTIONS[@]}
+    if [[ -z "$preferred" ]]; then
+        preferred="$(omniwm_logo_current)"
+        if [[ "$preferred" == apple ]] && ((ITEM_ON[LOGO_ITEM])); then preferred=omarchy; fi
+    fi
+    cursor="$(omniwm_logo_option_index "$preferred")" || return 1
     while :; do
         draw_logo_choice "$cursor"
         read_key
         case "$KEY" in
-            up|down|left|right|$'\t') cursor=$((1-cursor)) ;;
+            up|left) cursor=$(((cursor+count-1)%count)) ;;
+            down|right|$'\t') cursor=$(((cursor+1)%count)) ;;
             enter|space)
-                if ((cursor == 0)); then LOGO_CHOICE=omarchy; else LOGO_CHOICE=apple; fi
+                LOGO_CHOICE="${OMNIWM_LOGO_OPTIONS[cursor]}"
                 apply_logo_choice; return 0
                 ;;
             escape|q|Q) return 1 ;;
         esac
     done
 }
-
-# What will be done, the logo's removal counted too.
-pending_count() { local n; n="$(selected_count)"; ! logo_removal || n=$((n+1)); printf '%s' "$n"; }
 
 # --- the review --------------------------------------------------------------------
 
@@ -554,7 +559,7 @@ details() {
 
 # A summary of what will happen, then Yes or "No, change it". Returns 0 to install.
 review() {
-    local c i width names fields=() present=() brew_needed=() asks=() off=0 answer
+    local c i width names fields=() present=() brew_needed=() asks=() off=0 answer logo_option
     width=$(($(term_cols) - 22)); ((width <= 64)) || width=64; ((width >= 30)) || width=30
     for ((c=0; c<${#CATS[@]}; c++)); do
         names=()
@@ -567,16 +572,12 @@ review() {
         # What is here already in a category you picked, and so left off.
         if ((${#names[@]})); then
             for ((i=0; i<N; i++)); do
-                ((ITEM_CAT[i] != c || ITEM_ON[i] || ITEM_PRESENT[i] == 0)) || { ((i == LOGO_ITEM)) && logo_removal; } || present+=("${ITEM_LABEL[i]}")
+                ((ITEM_CAT[i] != c || i == LOGO_ITEM || ITEM_ON[i] || ITEM_PRESENT[i] == 0)) || present+=("${ITEM_LABEL[i]}")
             done
         fi
     done
-    if logo_removal; then
-        fields+=("Menu bar${TAB}the Apple logo again: the Omarchy logo goes")
-    elif logo_asked && [[ "$LOGO_CHOICE" == apple ]]; then
-        fields+=("Menu bar${TAB}the Apple logo, as it is")
-    elif logo_asked && [[ "$LOGO_CHOICE" == omarchy ]]; then
-        fields+=("Menu bar${TAB}the Omarchy logo, in place of the Apple logo")
+    if logo_asked && logo_option="$(omniwm_logo_option_index "$LOGO_CHOICE")"; then
+        fields+=("Menu bar${TAB}${OMNIWM_LOGO_LABELS[logo_option]}")
     fi
     ((${#present[@]} == 0)) || fields+=("Already here${TAB}$(wrap_list "$width" "${present[@]}")"$'\n'"(left as they are)")
     if [[ -z "$BREW_PATH" && ${#brew_needed[@]} -gt 0 ]] && ! item_on homebrew homebrew; then
@@ -624,7 +625,7 @@ run_component() { # <label> <step or step_open> <component> [args...]
 }
 
 install_selected() {
-    local keys label later dev_args=()
+    local keys later dev_args=()
     # First: everything after it installs with Homebrew. It asks for your password, so it runs in the open.
     if component_on homebrew; then
         if [[ -t 0 ]]; then run_component "Homebrew" step_open homebrew; else run_component "Homebrew" step homebrew; fi
@@ -657,9 +658,8 @@ install_selected() {
         run_component "$(labels_for neovim)" step neovim --only "$keys" ${later:+--later "$later"}
     fi
     ! component_on moonlight-mouse || run_component "Moonlight Mouse Optimization" step moonlight-mouse
-    keys="$(keys_for omniwm)"; label="$(labels_for omniwm)"
-    if logo_removal; then keys="${keys:+$keys,}apple-logo"; label="${label:+$label, }Apple logo"; fi
-    [[ -z "$keys" ]] || run_component "$label" step omniwm --only "$keys"
+    keys="$(keys_for omniwm)"
+    [[ -z "$keys" ]] || run_component "$(labels_for omniwm)" step omniwm --only "$keys"
     # After the configs and apps it wires.
     keys="$(keys_for kadomo-theme-manager)"
     [[ -z "$keys" ]] || run_component "Theme manager and themes" step kadomo-theme-manager --only "$keys"
@@ -710,23 +710,27 @@ if ((ASSUME_YES)); then
     for key in ${ONLY_CATS//,/ }; do
         for ((c=0; c<${#CATS[@]}; c++)); do [[ "${CAT_KEYS[c]}" != "$key" ]] || set_category "$c" 1; done
     done
-    [[ -n "$LOGO_CHOICE" ]] || LOGO_CHOICE=omarchy
-    [[ "$LOGO_CHOICE" != apple ]] || apply_logo_choice
+    if logo_asked; then
+        if [[ -z "$LOGO_CHOICE" ]]; then
+            LOGO_CHOICE="$(omniwm_logo_current)"
+            [[ "$LOGO_CHOICE" != apple ]] || LOGO_CHOICE=omarchy
+        fi
+        apply_logo_choice
+    fi
     printf '\n  %sInstalling Kadomo %s:%s %s\n\n' "$BOLD" "$KADOMO_VERSION" "$RESET" "${ONLY_CATS//,/, }"
 else
     [[ -t 0 && -t 1 ]] || die "run this in a terminal, or pass --yes or --only."
     set_category 0 1
-    [[ -z "$LOGO_CHOICE" ]] || apply_logo_choice
     while :; do
         main_menu || { clear_screen; printf '\n  Nothing changed.\n\n'; exit 0; }
         if logo_asked; then choose_logo || continue; fi
-        if (($(pending_count) == 0)); then continue; fi
+        if (($(selected_count) == 0)); then continue; fi
         review && break
     done
     clear_screen; logo
     printf '  Setting up Kadomo...\n\n'
 fi
-(($(pending_count))) || { printf '\n  Nothing selected. Nothing changed.\n\n'; exit 0; }
+(($(selected_count))) || { printf '\n  Nothing selected. Nothing changed.\n\n'; exit 0; }
 
 STEP_LOG="$(mktemp "${TMPDIR:-/tmp}/kadomo-install.XXXXXX")"
 trap stop_tail EXIT
