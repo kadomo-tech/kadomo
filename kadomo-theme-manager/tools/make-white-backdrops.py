@@ -1,16 +1,26 @@
 #!/usr/bin/env python3
 """Draws the White theme's wallpapers into themes/white/backgrounds/.
 
-They borrow from Dieter Rams's Braun designs: flat off-white, black shapes,
-and one orange signal.
+No pictures, only the theme's whites. First five plain fields: pure white,
+then the theme's own off-whites from lightest to grayest.
 
-- 0-radio: a radio face, a speaker grille of dots on the left, a tuning scale
-  with an orange needle, three push buttons, and a big black dial.
-- 1-meters: a pair of level meters, black segments rising to pale gray ones
-  with an orange peak, beside a calendar of black dots ending in orange.
-- 2-plain: a plain off-white field, a shade grayer at the bottom.
+- 0-white: #ffffff, the white of OmniWM's bar under a light theme.
+- 1-paper: #fafaf8, the theme's lighter_background.
+- 2-off-white: #f2f2ef, its background, the Braun panel color.
+- 3-bone: #e9e9e5, its dark_background.
+- 4-stone: #dddcd7, its darker_background.
 
-All three are flat, so they are drawn at 1920x1080 and macOS scales them up.
+Then five gradients between those same colors:
+
+- 5-fade: white at the top down to stone at the bottom.
+- 6-rise: the other way and gentler, bone at the top down to white at the bottom.
+- 7-slant: paper in the top left corner across to stone in the bottom right.
+- 8-halo: white in the middle, falling off to bone at the corners.
+- 9-horizon: paper above and bone below, meeting in a soft band.
+
+The gradients are dithered, since the colors are only a few levels apart and
+would band on a big display otherwise.
+
 Run it again after changing the colors below:
 
     python3 tools/make-white-backdrops.py
@@ -27,139 +37,73 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "themes", "white", "backgrounds")
 W, H = 1920, 1080
 
+FIELDS = [
+    ("0-white.png", "#ffffff"),
+    ("1-paper.png", "#fafaf8"),
+    ("2-off-white.png", "#f2f2ef"),
+    ("3-bone.png", "#e9e9e5"),
+    ("4-stone.png", "#dddcd7"),
+]
+
 
 def rgb(h):
     h = h.lstrip("#")
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
-PAPER = rgb("#f2f2ef")
-WHITE = rgb("#fafaf8")
-GRAY = rgb("#dddcd7")
-PALE = rgb("#c9d1d7")
-INK = rgb("#1c1c1c")
-ORANGE = rgb("#c8401a")
+def smooth(t):
+    t = 0.0 if t < 0 else 1.0 if t > 1 else t
+    return t * t * (3 - 2 * t)
 
 
-class Canvas:
-    def __init__(self, fill):
-        self.px = [[list(fill(x, y)) for x in range(W)] for y in range(H)]
-
-    def blend(self, x, y, c, a):
-        if 0 <= x < W and 0 <= y < H and a > 0:
-            p = self.px[y]
-            p[x] = [p[x][i] + (c[i] - p[x][i]) * min(a, 1.0) for i in range(3)]
-
-    def rect(self, x0, y0, x1, y1, c):
-        for y in range(int(y0), int(y1)):
-            for x in range(int(x0), int(x1)):
-                self.blend(x, y, c, 1.0)
-
-    def circle(self, cx, cy, r, c):
-        for y in range(int(cy - r - 1), int(cy + r + 2)):
-            for x in range(int(cx - r - 1), int(cx + r + 2)):
-                self.blend(x, y, c, r + 0.5 - math.hypot(x - cx, y - cy))
-
-    def segment(self, x0, y0, x1, y1, width, c):
-        """A straight line of the given width, antialiased."""
-        lx, ly = x1 - x0, y1 - y0
-        ln = math.hypot(lx, ly)
-        pad = width + 1
-        for y in range(int(min(y0, y1) - pad), int(max(y0, y1) + pad) + 1):
-            for x in range(int(min(x0, x1) - pad), int(max(x0, x1) + pad) + 1):
-                t = max(0.0, min(1.0, ((x - x0) * lx + (y - y0) * ly) / (ln * ln)))
-                d = math.hypot(x - (x0 + t * lx), y - (y0 + t * ly))
-                self.blend(x, y, c, width / 2 + 0.5 - d)
-
-    def save(self, name, seed):
-        # A faint grain, so the flat fields don't band on a big display.
-        rnd = random.Random(seed)
-        noise = [rnd.uniform(-1.0, 1.0) for _ in range(W * 7 + 13)]
-        raw = bytearray()
-        for y, row in enumerate(self.px):
-            raw.append(0)
-            for x, c in enumerate(row):
-                n = noise[(x * 7 + y * 13) % len(noise)]
-                raw += bytes(clamp(v + n) for v in c)
-
-        def chunk(k, d):
-            return struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d) & 0xffffffff)
-
-        with open(os.path.join(OUT, name), "wb") as f:
-            f.write(b"\x89PNG\r\n\x1a\n")
-            f.write(chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0)))
-            f.write(chunk(b"IDAT", zlib.compress(bytes(raw), 9)))
-            f.write(chunk(b"IEND", b""))
-        print(f"themes/white/backgrounds/{name}")
+# Each gradient: two colors and how far from the first to the second a point
+# is, for x and y both running 0 to 1.
+GRADIENTS = [
+    ("5-fade.png", "#ffffff", "#dddcd7", lambda x, y: y),
+    ("6-rise.png", "#e9e9e5", "#ffffff", lambda x, y: y),
+    ("7-slant.png", "#fafaf8", "#dddcd7", lambda x, y: (x + y) / 2),
+    ("8-halo.png", "#ffffff", "#e9e9e5", lambda x, y: smooth(math.hypot(x - 0.5, y - 0.5) / math.hypot(0.5, 0.5))),
+    ("9-horizon.png", "#fafaf8", "#e9e9e5", lambda x, y: smooth((y - 0.45) / 0.3)),
+]
 
 
-def clamp(v):
-    return 0 if v < 0 else 255 if v > 255 else int(v + 0.5)
+def gradient(name, w, h, a, b, at, seed):
+    rnd = random.Random(seed).random
+    raw = bytearray()
+    for y in range(h):
+        raw.append(0)
+        fy = y / (h - 1)
+        for x in range(w):
+            t = at(x / (w - 1), fy)
+            # One dither value for all three channels keeps the grain gray.
+            d = rnd()
+            raw += bytes(min(255, int(a[i] + (b[i] - a[i]) * t + d)) for i in range(3))
+    write(name, w, h, bytes(raw))
 
 
-def mix(a, b, t):
-    return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+def png(name, w, h, color):
+    row = b"\x00" + bytes(color) * w
+    write(name, w, h, row * h)
 
 
-def paper(x, y):
-    return mix(WHITE, PAPER, y / H)
+def write(name, w, h, raw):
 
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
 
-def radio():
-    cv = Canvas(paper)
-    # The speaker grille: a field of small dots.
-    for row in range(30):
-        for col in range(46):
-            cv.circle(250 + col * 14, 300 + row * 14, 3.2, INK)
-    # The tuning scale: a black bar with fine white ticks and an orange needle.
-    sx0, sy0, sx1, sy1 = 1110, 340, 1610, 420
-    cv.rect(sx0, sy0, sx1, sy1, INK)
-    for i in range(61):
-        x = sx0 + 25 + i * 7.5
-        top = sy0 + (20 if i % 5 == 0 else 32)
-        cv.segment(x, top, x, sy1 - 18, 1.6, WHITE)
-    cv.rect(1404, sy0 + 10, 1408, sy1 - 10, ORANGE)
-    # Three push buttons.
-    for i in range(3):
-        x = 1110 + i * 52
-        cv.rect(x, 650, x + 34, 684, INK)
-    # The dial, its white indicator pointing straight up.
-    dx, dy, dr = 1460, 680, 150
-    cv.circle(dx, dy, dr, INK)
-    cv.segment(dx, dy - dr + 14, dx, dy - dr + 64, 4.0, WHITE)
-    # A hairline across the bottom, as on the front panel.
-    cv.segment(160, 900, 1760, 900, 1.2, GRAY)
-    cv.save("0-radio.png", 1)
-
-
-def meters():
-    cv = Canvas(paper)
-    # Two level meters: 22 segments each, black, then an orange peak, then pale.
-    for m, level in enumerate((15, 12)):
-        x0 = 420 + m * 120
-        for i in range(22):
-            y = 820 - i * 22
-            c = INK if i < level else ORANGE if i == level else PALE
-            cv.rect(x0, y, x0 + 52, y + 12, c)
-        cv.circle(x0 + 26, 300, 4, INK)
-    # A month of dots: seven columns, the last two (the weekend) in orange.
-    gx, gy, step, r = 1120, 420, 66, 22
-    for day in range(30):
-        row, col = divmod(day + 2, 7)
-        cv.circle(gx + col * step, gy + row * step, r, ORANGE if col >= 5 else INK)
-    cv.segment(160, 900, 1760, 900, 1.2, GRAY)
-    cv.save("1-meters.png", 2)
-
-
-def plain():
-    cv = Canvas(lambda x, y: mix(PAPER, GRAY, 0.5 * (y / H) ** 2))
-    cv.save("2-plain.png", 3)
+    with open(os.path.join(OUT, name), "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n")
+        f.write(chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)))
+        f.write(chunk(b"IDAT", zlib.compress(raw, 9)))
+        f.write(chunk(b"IEND", b""))
+    print(f"themes/white/backgrounds/{name}")
 
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     for old in os.listdir(OUT):
         os.remove(os.path.join(OUT, old))
-    radio()
-    meters()
-    plain()
+    for name, color in FIELDS:
+        png(name, W, H, rgb(color))
+    for seed, (name, a, b, at) in enumerate(GRADIENTS):
+        gradient(name, W, H, rgb(a), rgb(b), at, seed)
