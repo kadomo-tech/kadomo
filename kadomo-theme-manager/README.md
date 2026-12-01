@@ -18,8 +18,8 @@ Catppuccin, Catppuccin Latte (light), Gruvbox, Rosé Pine (Dawn, light),
 [Sora](https://soratheme.com/), and [Robzee84](https://github.com/robzolkos/omarchy-robzee84-theme)
 (its synthwave cityscape wallpapers, in tmac2k's colors), Solaris Dark (the purple
 CDE desktop of Sun's Solaris workstations), Solaris Light (its daytime twin:
-Rosé Pine Dawn's paper and ink with its purple as the accent, on light lavender
-CDE bricks), Mr. Robot (the dark cyan of Elliot's
+Rosé Pine Dawn's paper and ink with its purple as the accent, on light
+lavender), Mr. Robot (the dark cyan of Elliot's
 desktop and the show's slate posters, with a hex dump wallpaper that says hello),
 Everforest (Omarchy's forest-green palette, with a plain backdrop instead of
 a photo), White (light: Braun-style off-white and black ink with one

@@ -3,11 +3,12 @@
 
 CDE desktops showed a palette color with a small pattern tiled over it, not a
 photo. This draws two, raised bricks lit from the top left like CDE's 3D
-controls and a flat CDE mauve, into themes/solaris-dark/backgrounds/ and, after
-its own two, themes/synthwave/backgrounds/, and the same pair in light lavender
-into themes/solaris-light/backgrounds/. They are full 4K,
-since a crisp pattern blurs when macOS scales a small image up. Run it again
-after changing the colors below:
+controls and a flat CDE mauve, into themes/synthwave/backgrounds/ after its own
+two. The Solaris themes get only the flat one, mauve into
+themes/solaris-dark/backgrounds/ and light lavender into
+themes/solaris-light/backgrounds/. They are full 4K, since a crisp pattern
+blurs when macOS scales a small image up. Run it again after changing the
+colors below:
 
     python3 tools/make-cde-backdrops.py
 
@@ -20,12 +21,13 @@ import zlib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 W, H = 3840, 2160
 # Each set: the brick's face, lit edge, shadowed edge, and mortar, the flat
-# color, and where it goes (theme, and the number each file name starts with).
+# color, and where it goes (theme, the number the bricks' file name starts with,
+# or None for no bricks, and the number the flat one's starts with).
 SETS = [
     # The dark theme's plum shades, with its background as the mortar.
-    ("#3a2c4d", "#4e3d66", "#2a1f38", "#1b1226", "#4a3a5e", [("solaris-dark", 3), ("synthwave", 2)]),
-    # Light lavender; "0-cde-" sorts ahead of 0-glow.png, so the bricks come first.
-    ("#e3d9f0", "#f3edfa", "#cbbde0", "#bfafd8", "#dcd0ec", [("solaris-light", 0)]),
+    ("#3a2c4d", "#4e3d66", "#2a1f38", "#1b1226", "#4a3a5e", [("solaris-dark", None, 4), ("synthwave", 2, 3)]),
+    # Light lavender.
+    ("#e3d9f0", "#f3edfa", "#cbbde0", "#bfafd8", "#dcd0ec", [("solaris-light", None, 1)]),
 ]
 
 
@@ -78,9 +80,12 @@ for face, light, shadow, mortar, flat, out in SETS:
             cache[key] = brick_row(y, *colors)
         rows.append(cache[key])
     flat_row = rgb(flat) * W
-    for theme, n in out:
+    for theme, bricks, n in out:
         # Solaris Light's flat one is lavender, not mauve.
         plain = "lavender" if theme == "solaris-light" else "mauve"
-        for name, image in ((f"{n}-cde-bricks.png", rows), (f"{n + 1}-cde-{plain}.png", [flat_row] * H)):
+        images = [(f"{n}-cde-{plain}.png", [flat_row] * H)]
+        if bricks is not None:
+            images.insert(0, (f"{bricks}-cde-bricks.png", rows))
+        for name, image in images:
             png(os.path.join(ROOT, "themes", theme, "backgrounds", name), image)
             print(f"themes/{theme}/backgrounds/{name}")
