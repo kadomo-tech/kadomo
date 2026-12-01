@@ -212,6 +212,12 @@ extension SelfTest {
         check("net: official list", official.status == 0 && official.output.contains("tokyo-night"), String(official.output.prefix(300)))
         let nord = await call(["omarchy", "install", "nord"])
         check("net: official install", nord.status == 0 && launcher.theme.id == "omarchy:official:nord", nord.output)
+        // Its wallpapers, which Omarchy keeps in a repository of their own.
+        let themes = Paths.stateDirectory + "/integrations/omarchy/themes"
+        let fm = FileManager.default
+        let stills = ((try? fm.contentsOfDirectory(atPath: themes)) ?? []).filter { $0.hasPrefix("nord-") }
+            .flatMap { (try? fm.contentsOfDirectory(atPath: themes + "/" + $0 + "/backgrounds")) ?? [] }
+        check("net: official wallpapers", !stills.isEmpty, "none under \(themes)/nord-*/backgrounds")
         let community = await call(["omarchy", "community", "lumon", "--refresh"])
         check("net: community list", community.status == 0 && community.output.contains("lumon"), String(community.output.prefix(300)))
         let bundled = await call(["omarchy", "community", "robzee84"])

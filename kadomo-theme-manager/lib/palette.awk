@@ -146,6 +146,8 @@ END {
     fill("inactive_border", P["lighter_background"])
     # The text on OmniWM's workspace bar.
     fill("bar_text", P["cyan"])
+    # The bar itself: black under a dark theme, white under a light one.
+    fill("bar_background", (mode == "light") ? "#ffffff" : "#000000")
     # Editor shades (Vim and Neovim): comments, the cursor line, inactive
     # windows, and diff backgrounds.
     fill("comment", mix(bg, fg, 0.4))

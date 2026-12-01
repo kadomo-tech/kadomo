@@ -6,7 +6,7 @@
 #   kadomo-omniwm start            start OmniWM (and write the Kadomo Menu entries)
 #   kadomo-omniwm stop             quit OmniWM
 #   kadomo-omniwm status           whether OmniWM runs
-#   kadomo-omniwm theme            put the Kadomo theme's border and bar text colors in OmniWM's settings
+#   kadomo-omniwm theme            put the Kadomo theme's border and bar colors in OmniWM's settings
 #   kadomo-omniwm restore-borders  put back the colors OmniWM had before Kadomo
 #   kadomo-omniwm workspace-keys   once, give next / previous workspace Kadomo's keys in settings.toml
 #   kadomo-omniwm restore-workspace-keys
@@ -20,7 +20,13 @@
 # [borders.gradient]); the border width, glow, and everything else stay as you
 # set them. The workspace bar's text color ([workspaceBar.textColor], OmniWM's
 # Custom Text Color) goes to the default shell profile in shell/shell.toml,
-# where OmniWM keeps it. OmniWM reloads both files when they change.
+# where OmniWM keeps it. The bar's background comes from the theme's
+# [shell.theme] table: it becomes the shell theme shell/themes/kadomo.toml,
+# which that profile then uses (theme = "kadomo") and fills the bar with
+# (barFill = "background"), black for a dark theme and white for a light one
+# unless the theme names another bar_background. OmniWM's own light or dark
+# appearance follows the theme's mode, unless it is set to follow macOS.
+# OmniWM reloads both files when they change.
 # Runs on the Bash 3.2 that ships with macOS.
 set -euo pipefail
 
@@ -36,6 +42,13 @@ STATE_DIR="${KADOMO_STATE_DIR:-$HOME/Library/Application Support/kadomo}"
 BORDERS_BEFORE="$STATE_DIR/omniwm-borders-before.toml"
 # The bar's text color shell.toml had before Kadomo; empty when it had none.
 TEXT_BEFORE="$STATE_DIR/omniwm-text-before.toml"
+# The shell theme Kadomo writes, and the profile that uses it.
+SHELL_THEME="kadomo"
+PROFILE_TABLE="profiles.default"
+BAR_TABLE="profiles.default.workspaceBar"
+# The theme, bar fill, and appearance lines from before Kadomo: one
+# <key><TAB><line> each, the line empty when there was none.
+SHELL_BEFORE="$STATE_DIR/omniwm-shell-before.tsv"
 # Written once workspace-keys has run: the hotkey ids it changed, one per line.
 WORKSPACE_KEYS_SET="$STATE_DIR/omniwm-workspace-keys.txt"
 SELF="$HOME/.local/bin/kadomo-omniwm"
@@ -218,16 +231,130 @@ apply_text() {
     mv -f "$tmp" "$target"
 }
 
-# The theme's omniwm.toml holds the border tables and [workspaceBar.textColor]:
-# the border tables go to settings.toml, the text color to shell.toml.
+# --- the bar's background ------------------------------------------------------
+
+# The line that sets key $3 in table $2 of TOML file $1; nothing when unset.
+key_line() {
+    awk -v t="[$2]" -v k="$3" '
+        $0 == t { on = 1; next } /^[ \t]*\[/ { on = 0 }
+        on && $0 ~ ("^[ \t]*" k "[ \t]*=") { print; exit }' "$1"
+}
+
+# Writes TOML file $1 to $5 with key $3 of table $2 set by the line $4, or
+# unset when the line is empty. A key that is there keeps its place, a new one
+# goes first in its table, and a table that is not there yet goes at the end.
+set_key() {
+    local has=0
+    [[ -z "$(key_line "$1" "$2" "$3")" ]] || has=1
+    LINE="$4" awk -v t="[$2]" -v k="$3" -v has="$has" '
+        BEGIN { line = ENVIRON["LINE"] }
+        $0 == t { print; on = 1; seen = 1; if (!has && line != "") print line; next }
+        /^[ \t]*\[/ { on = 0 }
+        on && $0 ~ ("^[ \t]*" k "[ \t]*=") { if (line != "" && !put) print line; put = 1; next }
+        { print }
+        END { if (!seen && line != "") { print ""; print t; print line } }' "$1" >"$5"
+}
+
+# Whether a file holds only a shell theme's values: a mode, and palette roles
+# as #rrggbb colors, the background among them.
+valid_shell_theme() {
+    awk '
+        /^[ \t]*(#.*)?$/ { next }
+        /^mode = "(dark|light)"$/ { next }
+        /^background = "#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]"$/ { bg = 1; next }
+        /^[A-Za-z]+ = "#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]"$/ { next }
+        { bad = 1; exit }
+        END { exit (bad || !bg) }' "$1"
+}
+
+# Sets one key of TOML file $1 in place (see set_key); status 0 when the file
+# changed, 1 when it already said so.
+put_key() { # <file> <table> <key> <line>
+    local tmp
+    tmp="$(dirname "$1")/.$(basename "$1").kadomo.$$"
+    set_key "$1" "$2" "$3" "$4" "$tmp"
+    if cmp -s "$tmp" "$1"; then rm -f -- "$tmp"; return 1; fi
+    # Same folder, so the rename is atomic; OmniWM sees the new file and reloads it.
+    mv -f "$tmp" "$1"
+}
+
+# Makes the shell theme from the [shell.theme] values in $1 and has the
+# default profile use it and fill the bar with its background. The first time,
+# the lines there before Kadomo are kept in $SHELL_BEFORE. A theme without
+# the table leaves the bar alone, and nothing happens until OmniWM has written
+# shell.toml.
+apply_shell() {
+    local body="$1" target settings dir file tmp mode now changed=0
+    [[ -s "$body" ]] || return 0
+    target="$(settings_target "$SHELL_TOML")"
+    [[ -f "$target" ]] || return 0
+    valid_shell_theme "$body" || die "not a shell theme, left shell.toml alone: $body"
+    settings="$(settings_target)"
+    mode="$(sed -n 's/^mode = "\(.*\)"$/\1/p' "$body" | head -n 1)"
+    if [[ ! -e "$SHELL_BEFORE" ]]; then
+        mkdir -p "$STATE_DIR"
+        {
+            printf 'theme\t%s\n' "$(key_line "$target" "$PROFILE_TABLE" theme)"
+            printf 'barFill\t%s\n' "$(key_line "$target" "$BAR_TABLE" barFill)"
+            if [[ -f "$settings" ]]; then printf 'mode\t%s\n' "$(key_line "$settings" appearance mode)"; fi
+        } >"$SHELL_BEFORE"
+    fi
+    # The same colors for OmniWM's light and dark sides: the Kadomo theme is
+    # one or the other, and the bar matches it either way.
+    dir="$(dirname "$target")/themes"; file="$dir/$SHELL_THEME.toml"
+    mkdir -p "$dir"
+    tmp="$dir/.$SHELL_THEME.toml.kadomo.$$"
+    {
+        printf '# Written by kadomo-omniwm from the Kadomo theme; changes here are replaced.\n'
+        printf '[light]\n'; grep -v -e '^mode = ' -e '^[[:space:]]*\(#.*\)\{0,1\}$' "$body"
+        printf '\n[dark]\n'; grep -v -e '^mode = ' -e '^[[:space:]]*\(#.*\)\{0,1\}$' "$body"
+    } >"$tmp"
+    if cmp -s "$tmp" "$file"; then rm -f -- "$tmp"; else mv -f "$tmp" "$file"; changed=1; fi
+    # OmniWM's own appearance, when it is pinned to dark or light.
+    if [[ -n "$mode" && -f "$settings" ]]; then
+        now="$(key_line "$settings" appearance mode)"
+        case "$now" in
+            'mode = "dark"'|'mode = "light"') put_key "$settings" appearance mode "mode = \"$mode\"" || true ;;
+        esac
+    fi
+    if put_key "$target" "$PROFILE_TABLE" theme "theme = \"$SHELL_THEME\""; then changed=0; fi
+    if put_key "$target" "$BAR_TABLE" barFill 'barFill = "background"'; then changed=0; fi
+    # New colors under the same theme name: write shell.toml again, so OmniWM
+    # reloads and reads them.
+    if ((changed)); then
+        tmp="$(dirname "$target")/.shell.toml.kadomo.$$"
+        cp "$target" "$tmp" && mv -f "$tmp" "$target"
+    fi
+}
+
+# Puts back the theme, bar fill, and appearance from before Kadomo, and takes
+# Kadomo's shell theme away.
+restore_shell() {
+    local target settings key line
+    [[ -e "$SHELL_BEFORE" ]] || return 0
+    target="$(settings_target "$SHELL_TOML")"; settings="$(settings_target)"
+    while IFS=$'\t' read -r key line; do
+        case "$key" in
+            theme) [[ ! -f "$target" ]] || put_key "$target" "$PROFILE_TABLE" theme "$line" || true ;;
+            barFill) [[ ! -f "$target" ]] || put_key "$target" "$BAR_TABLE" barFill "$line" || true ;;
+            mode) [[ -z "$line" || ! -f "$settings" ]] || put_key "$settings" appearance mode "$line" || true ;;
+        esac
+    done <"$SHELL_BEFORE"
+    rm -f -- "$(dirname "$target")/themes/$SHELL_THEME.toml" "$SHELL_BEFORE"
+}
+
+# The theme's omniwm.toml holds the border tables, [workspaceBar.textColor],
+# and [shell.theme]: the border tables go to settings.toml, the text color to
+# shell.toml, and the shell theme to shell/themes.
 theme() {
     local work status=0
     [[ -f "$THEME_FILE" ]] || return 0
     work="$(mktemp -d "${TMPDIR:-/tmp}/kadomo-omniwm.XXXXXX")"
-    awk '/^\[workspaceBar\.textColor\]$/ { skip = 1; next } skip && /^[ \t]*\[/ { skip = 0 } !skip' \
+    awk '/^\[(workspaceBar\.textColor|shell\.theme)\]$/ { skip = 1; next } skip && /^[ \t]*\[/ { skip = 0 } !skip' \
         "$THEME_FILE" >"$work/borders.toml"
     table_body "$THEME_FILE" workspaceBar.textColor >"$work/text.toml"
-    ( apply_fragment "$work/borders.toml" save && apply_text "$work/text.toml" save ) || status=$?
+    table_body "$THEME_FILE" shell.theme >"$work/shell.toml"
+    ( apply_fragment "$work/borders.toml" save && apply_text "$work/text.toml" save && apply_shell "$work/shell.toml" ) || status=$?
     rm -rf -- "$work"
     return "$status"
 }
@@ -241,6 +368,7 @@ restore_borders() {
         if [[ -f "$(settings_target "$SHELL_TOML")" ]]; then apply_text "$TEXT_BEFORE"; fi
         rm -f -- "$TEXT_BEFORE"
     fi
+    restore_shell
 }
 
 # --- the keys for next and previous workspace ---------------------------------
@@ -359,7 +487,7 @@ write_keybinds() {
 
 # Kadomo Menu › Services › OmniWM.
 write_menu() {
-    local sub="Scrolling and tiling, borders and bar text in the theme's colors" verb title note sym n=1
+    local sub="Scrolling and tiling, borders and bar in the theme's colors" verb title note sym n=1
     app >/dev/null || sub="Not installed: brew install --cask $OMNIWM_CASK"
     mkdir -p "$(dirname "$MENU_FILE")"
     {
@@ -375,7 +503,7 @@ write_menu() {
         done <<EOF
 start|Start|Start OmniWM|play
 stop|Stop|Quit OmniWM|stop
-theme|Match Theme Colors|Border and bar text colors from the current Kadomo theme again|paintpalette
+theme|Match Theme Colors|Border and bar colors from the current Kadomo theme again|paintpalette
 EOF
         printf '[[command]]\nid = "kadomo-omniwm-settings"\ntitle = "Edit Settings"\n'
         printf 'subtitle = "OmniWM'\''s settings.toml; it reloads when saved"\n'
@@ -395,6 +523,6 @@ case "${1:-}" in
     workspace-keys) workspace_keys ;;
     restore-workspace-keys) restore_workspace_keys ;;
     menu) write_menu ;;
-    -h|--help|"") sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
+    -h|--help|"") sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' ;;
     *) die "unknown command: $1 (try --help)" ;;
 esac

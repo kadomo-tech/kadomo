@@ -28,7 +28,7 @@ enum CLI {
       omarchy list | official | community [<text>]   Installed, official, and community themes
       omarchy install <name|slug|https-url>          Install (from Git or Omarchy's repository) and apply
       omarchy import <folder> | check <folder>       Copy a local theme in, or only validate it
-      omarchy apply|update|remove <id>               Manage installed themes; omarchy help for more
+      omarchy apply|update|remove <id> | remove --all  Manage installed themes; omarchy help for more
 
     COMMANDS
       commands list [--json] [--categories] [--category <id>]

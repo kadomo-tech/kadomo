@@ -34,7 +34,7 @@ esac
 run() { if ((DRY_RUN)); then echo "    would run: $*"; else "$@"; fi; }
 
 if [[ ! -s "$OMNIWM_MANIFEST" && ! -e "$OMNIWM_BIN" && ! -e "$OMNIWM_AGENT_PLIST" && ! -e "$OMNIWM_MENU_FILE" \
-      && ! -s "$OMNIWM_BORDERS_BEFORE" && ! -e "$OMNIWM_TEXT_BEFORE" && ! -e "$OMNIWM_WORKSPACE_KEYS" ]] \
+      && ! -s "$OMNIWM_BORDERS_BEFORE" && ! -e "$OMNIWM_TEXT_BEFORE" && ! -e "$OMNIWM_SHELL_BEFORE" && ! -e "$OMNIWM_WORKSPACE_KEYS" ]] \
       && ! omniwm_logo_ours && ! omniwm_widget_ours volume; then
     echo "  =  no omniwm installed"
     exit 0
@@ -67,8 +67,8 @@ fi
 ((STOP_ONLY == 0)) || exit 0
 
 # The colors from before Kadomo's theme, while kadomo-omniwm is still here.
-if [[ -s "$OMNIWM_BORDERS_BEFORE" || -e "$OMNIWM_TEXT_BEFORE" ]]; then
-    echo "  ↩  OmniWM's border and bar text colors (from before Kadomo's theme)"
+if [[ -s "$OMNIWM_BORDERS_BEFORE" || -e "$OMNIWM_TEXT_BEFORE" || -e "$OMNIWM_SHELL_BEFORE" ]]; then
+    echo "  ↩  OmniWM's border and bar colors (from before Kadomo's theme)"
     if [[ -x "$OMNIWM_BIN" ]]; then run "$OMNIWM_BIN" restore-borders || echo "  !  could not put OmniWM's colors back" >&2
     else run "$HERE/bin/kadomo-omniwm" restore-borders || echo "  !  could not put OmniWM's colors back" >&2; fi
 fi

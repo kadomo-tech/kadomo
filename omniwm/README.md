@@ -138,3 +138,23 @@ border colors is refused.
 The colors settings.toml had before Kadomo first changed them are kept in
 `~/Library/Application Support/kadomo/omniwm-borders-before.toml`.
 Uninstalling OmniWM's part of Kadomo, or the theme manager, puts them back.
+
+## The bar's background from the theme
+
+The same `omniwm.toml` carries a `[shell.theme]` table: the theme's mode and
+a palette for OmniWM's shell, whose `background` is the theme's
+`bar_background`. That is black for a dark theme and white for a light one,
+unless the theme's `colors.toml` names another. `kadomo-omniwm theme` writes
+it as the shell theme `~/.config/omniwm/shell/themes/kadomo.toml`, has the
+default profile in `shell.toml` use it (`theme = "kadomo"`), and fills the
+bar with its background (`barFill = "background"`). The bar's popups take
+their colors from the same shell theme. How solid the bar is stays with
+OmniWM's Background Opacity.
+
+OmniWM's own appearance (`[appearance] mode` in `settings.toml`) switches to
+dark or light with the theme. An appearance set to follow macOS stays as it
+is, since `theme-set` switches macOS too.
+
+The theme, bar fill, and appearance from before Kadomo are kept in
+`~/Library/Application Support/kadomo/omniwm-shell-before.tsv`, and
+uninstalling puts them back and removes `kadomo.toml`.

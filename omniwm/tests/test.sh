@@ -114,6 +114,9 @@ blue = 0.1
 green = 0.1
 red = 0.1
 
+[appearance]
+mode = "dark"
+
 [workspaceBar]
 height = 24.0
 TOML
@@ -141,6 +144,11 @@ alpha = 1.0000
 blue = 0.6784
 green = 0.8078
 red = 1.0000
+
+[shell.theme]
+mode = "light"
+background = "#ffffff"
+foreground = "#222222"
 TOML
 }
 kc() { KADOMO_CONFIG_DIR="$H/kadomo" kw "$@"; }
@@ -167,6 +175,48 @@ check "a text color you set gives way to the theme's" in_table "$SH" "$TEXT" "gr
 kc restore-borders
 check "  and comes back on uninstall" in_table "$SH" "$TEXT" "green = 0.2"
 check "  as the only one" test "$(grep -c "^\[$TEXT\]$" "$SH")" = 1
+
+colors_setup bar ""
+KT="$H/.config/omniwm/shell/themes/kadomo.toml"
+kc theme
+check "the bar gets a shell theme of its own" in_table "$KT" light 'background = "#ffffff"'
+check "  the same on OmniWM's dark side" in_table "$KT" dark 'background = "#ffffff"'
+check "  which the default profile uses" in_table "$SH" profiles.default 'theme = "kadomo"'
+check "  and fills the bar with" in_table "$SH" profiles.default.workspaceBar 'barFill = "background"'
+check "  and OmniWM turns light with a light theme" in_table "$S" appearance 'mode = "light"'
+check "  and the border tables stay border colors only" bash -c "! grep -q 'shell.theme' '$S'"
+kc theme
+check "a second switch keeps one theme line" test "$(grep -c '^theme = ' "$SH")" = 1
+check "  and one bar fill" test "$(grep -c '^barFill = ' "$SH")" = 1
+sed -i '' -e 's/^mode = "light"$/mode = "dark"/' -e 's/#ffffff/#000000/' "$H/kadomo/current/theme/omniwm.toml"
+kc theme
+check "a dark theme turns the bar black" in_table "$KT" dark 'background = "#000000"'
+check "  and OmniWM dark again" in_table "$S" appearance 'mode = "dark"'
+kc restore-borders
+check "uninstalling takes the shell theme away" test ! -e "$KT"
+check "  and the theme and bar fill out of shell.toml" same "$SH" "$W/shell-before.toml"
+check "  and leaves settings.toml as it was" same "$S" "$W/settings-before.toml"
+
+colors_setup bar-yours ""
+sed -i '' -e 's/^leading = .*/&\'$'\n''theme = "dracula"/' -e 's/^mode = "dark"$/mode = "automatic"/' "$SH" "$S"
+cp "$S" "$W/settings-before.toml"; cp "$SH" "$W/shell-before.toml"
+kc theme
+check "a shell theme you chose gives way to Kadomo's" in_table "$SH" profiles.default 'theme = "kadomo"'
+check "  an appearance that follows macOS stays" in_table "$S" appearance 'mode = "automatic"'
+kc restore-borders
+check "  and your theme comes back on uninstall" same "$SH" "$W/shell-before.toml"
+
+colors_setup bar-old ""
+sed -i '' '/^\[shell\.theme\]$/,$d' "$H/kadomo/current/theme/omniwm.toml"
+kc theme
+check "a theme without a shell theme leaves the bar alone" bash -c "! grep -q -e '^theme = ' -e barFill '$SH'"
+check "  and makes no shell theme" test ! -e "$H/.config/omniwm/shell/themes/kadomo.toml"
+
+colors_setup bar-bad ""
+printf 'background = "$(touch /tmp/x)"\n' >>"$H/kadomo/current/theme/omniwm.toml"
+refused() { ! kc theme 2>/dev/null; }
+check "a shell theme that is not colors is refused" refused
+check "  and shell.toml stays as it was" bash -c "! grep -q -e '^theme = ' -e barFill '$SH'"
 
 colors_setup noshell ""
 rm -f "$SH"

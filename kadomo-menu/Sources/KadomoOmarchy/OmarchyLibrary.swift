@@ -98,7 +98,9 @@ public struct OmarchyLibrary: Sendable {
     /// 1: palette and preview only. 2: also wallpapers and btop.theme, so the
     /// whole desktop can follow the theme. 3: also vscode.json, the VS Code
     /// theme the theme names (no longer used: nothing is installed for it).
-    public static let filesVersion = 3
+    /// 4: official themes' wallpapers come from omarchy-themes-backgrounds,
+    /// where Omarchy moved them; installs made in between have none.
+    public static let filesVersion = 4
 
     public var themesDirectory: String { root + "/themes" }
     public var metadataDirectory: String { root + "/metadata" }

@@ -1,0 +1,42 @@
+# Solaris Light: Solaris Dark's daytime twin. Rosé Pine Dawn's warm paper and
+# ink, with its purple (iris) as the accent in place of rose, over a light
+# lavender CDE backdrop.
+mode = "light"
+
+accent = "#907aa9"
+selection = "#e2dbea"
+muted = "#9893a5"
+
+background = "#faf4ed"
+dark_background = "#f2e9e1"
+darker_background = "#dfdad9"
+lighter_background = "#fffaf3"
+
+foreground = "#575279"
+dark_foreground = "#797593"
+light_foreground = "#6e6a86"
+bright_foreground = "#464261"
+
+red = "#b4637a"
+yellow = "#ea9d34"
+orange = "#d7827e"
+green = "#286983"
+cyan = "#56949f"
+blue = "#56949f"
+magenta = "#907aa9"
+brown = "#9a6a54"
+bright_red = "#b4637a"
+bright_yellow = "#ea9d34"
+bright_green = "#286983"
+bright_cyan = "#56949f"
+bright_blue = "#56949f"
+bright_magenta = "#907aa9"
+
+cursor = "#907aa9"
+
+# Window borders: Rosé Pine's iris at the top left to Sun's indigo at the bottom right.
+hyprland_active_border = "rgba(907aa9ff) rgba(6a5acdff) 45deg"
+inactive_border = "#cecacd"
+
+# OmniWM's workspace bar text: the iris purple.
+bar_text = "#907aa9"

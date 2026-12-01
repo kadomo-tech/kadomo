@@ -403,6 +403,18 @@ let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0])
         #expect(throws: OmarchyInstallError.self) { try library.remove(id: a.id) }
     }
 
+    @Test func removeThemesDeletesEveryOneAndReportsFailures() throws {
+        let s = Scratch()
+        let library = OmarchyLibrary(root: s.path + "/o")
+        let a = try library.install(from: s.folder("a", ["colors.toml": tokyoNight]), source: OmarchySource(kind: .local, location: s.path + "/a"), name: "A")
+        let b = try library.install(from: s.folder("b", ["colors.toml": latte]), source: OmarchySource(kind: .local, location: s.path + "/b"), name: "B")
+        let failed = OmarchyThemeService(library: library).removeThemes(ids: [a.id, "local:missing", b.id])
+        #expect(library.records().records.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: library.themeDirectory(a.slug)))
+        #expect(!FileManager.default.fileExists(atPath: library.themeDirectory(b.slug)))
+        #expect(failed.count == 1 && failed[0].hasPrefix("local:missing: "))
+    }
+
     @Test func slugsAreSafeAndDistinct() {
         let a = OmarchyLibrary.slug(for: "git:github.com/a/../../etc:root")
         #expect(!a.contains("/") && !a.contains(".."))

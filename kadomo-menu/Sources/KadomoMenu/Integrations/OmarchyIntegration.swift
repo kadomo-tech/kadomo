@@ -153,6 +153,10 @@ final class OmarchyIntegration: ExternalThemeProvider {
             items.append(Item(id: "omarchy:update-all", title: "Check for Updates", subtitle: "Fetch newer versions of installed themes",
                               parent: root, icon: .symbol("arrow.triangle.2.circlepath"), keywords: ["omarchy", "update"],
                               action: .builtin("omarchy.update-all"), keepOpen: true, order: 5, source: "omarchy"))
+            items.append(Item(id: "omarchy:remove-all", title: "Remove All Themes",
+                              subtitle: "Delete all \(records.count) installed Omarchy theme\(records.count == 1 ? "" : "s")",
+                              parent: root, icon: .symbol("trash"), keywords: ["omarchy", "uninstall", "remove", "delete"],
+                              action: .builtin("omarchy.remove-all"), confirm: true, keepOpen: true, order: 6, source: "omarchy"))
         }
         if activeThemeID != nil {
             items.append(Item(id: "omarchy:use-kadomo", title: "Use Kadomo Theme", subtitle: "Switch back to Kadomo's own theme",
@@ -292,6 +296,14 @@ final class OmarchyIntegration: ExternalThemeProvider {
                 try s.removeTheme(id: arg)
                 return ("Removed \(name)", nil)
             }
+        case "omarchy.remove-all":
+            let ids = records.map(\.id)
+            guard !ids.isEmpty else { notify?("No Omarchy themes installed", false); break }
+            run("remove-all", "Removing \(ids.count) Omarchy themes…", apply: false) { s in
+                let failed = s.removeThemes(ids: ids)
+                if !failed.isEmpty { throw OmarchyInstallError("could not remove " + failed.joined(separator: "; ")) }
+                return ("Removed \(ids.count) Omarchy theme\(ids.count == 1 ? "" : "s")", nil)
+            }
         case "omarchy.refresh-official":
             refreshCatalog(official: true)
         case "omarchy.refresh-community":
@@ -422,7 +434,7 @@ final class OmarchyIntegration: ExternalThemeProvider {
       check <folder>                 would this folder install? nothing is copied
       apply <id>                     make an installed theme the active one
       update [<id>]                  fetch newer versions (all when no id)
-      remove <id>                    delete an installed theme
+      remove <id> | --all            delete an installed theme, or all of them
     """
 
     func handleCLI(_ args: [String]) async -> IPCResponse {
@@ -544,7 +556,16 @@ final class OmarchyIntegration: ExternalThemeProvider {
             if let active = activeIDIfOmarchy(), ids.contains(active) { _ = activate?(active) }
             return IPCResponse(status: failed ? 1 : 0, output: lines.isEmpty ? "nothing installed" : lines.joined(separator: "\n"))
         case "remove":
-            guard let id = rest.first else { return .fail("usage: kadomo-menu omarchy remove <id>", status: 2) }
+            guard let id = rest.first else { return .fail("usage: kadomo-menu omarchy remove <id> | --all", status: 2) }
+            if id == "--all" {
+                await reload()
+                let ids = records.map(\.id)
+                if ids.isEmpty { return .ok("no Omarchy themes installed") }
+                let failed = await Task.detached(priority: .userInitiated) { service.removeThemes(ids: ids) }.value
+                await reload()
+                if !failed.isEmpty { return .fail("could not remove " + failed.joined(separator: "; ")) }
+                return .ok("removed \(ids.count) Omarchy theme\(ids.count == 1 ? "" : "s")")
+            }
             let result = await offMain { try service.removeTheme(id: id) }
             await reload()
             if case .failure(let m) = result { return .fail(m.message) }

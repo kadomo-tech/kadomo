@@ -16,14 +16,27 @@ goes straight there), and a wallpaper under **Appearance › Backgrounds**
 Built in: **tmac2k** (the original Kadomo look with its neon wallpapers, and the default),
 Catppuccin, Catppuccin Latte (light), Gruvbox, Rosé Pine (Dawn, light),
 [Sora](https://soratheme.com/), and [Robzee84](https://github.com/robzolkos/omarchy-robzee84-theme)
-(its synthwave cityscape wallpapers, in tmac2k's colors), Solaris (the purple
-CDE desktop of Sun's Solaris workstations), Mr. Robot (the dark cyan of Elliot's
+(its synthwave cityscape wallpapers, in tmac2k's colors), Solaris Dark (the purple
+CDE desktop of Sun's Solaris workstations), Solaris Light (its daytime twin:
+Rosé Pine Dawn's paper and ink with its purple as the accent, on light lavender
+CDE bricks), Mr. Robot (the dark cyan of Elliot's
 desktop and the show's slate posters, with a hex dump wallpaper that says hello),
 Everforest (Omarchy's forest-green palette, with a plain backdrop instead of
 a photo), White (light: Braun-style off-white and black ink with one
 signal orange, after Dieter Rams), Dark (monochrome: the #1e1e1e gray of
 macOS Recovery, grays up to white, and system blue only as the accent), and
 Hackerman (Omarchy's green-on-navy terminal palette and its wallpapers).
+
+The rest of [Omarchy](https://github.com/omacom/omarchy)'s official themes
+are built in too (and Omarchy's wallpapers are added after Kadomo's own in
+Catppuccin, Catppuccin Latte, Gruvbox, Rosé Pine, and Everforest), each with Omarchy's palette (`colors.toml`), its wallpapers
+(from [omarchy-themes-backgrounds](https://github.com/omacom/omarchy-themes-backgrounds)),
+and its `btop.theme` when it has one: Anduril Bluechip, Ethereal, Flexoki
+Light (light), Jade Horse, Kanagawa, Last Horizon, Lumon, Lupine (light),
+Matte Black, Miasma, Nord, Retro 82, Ristretto, Solitude, Starship, Tokyo
+Night, Vantablack, and White Omarchy (light; Omarchy's White, renamed because
+`white` is Kadomo's own). They are copies as of December 2026 and do not
+update themselves; Kadomo Menu's Omarchy Themes installs the current ones.
 
 ## Install
 
@@ -113,6 +126,7 @@ red = "#f7768e"               # yellow orange green cyan blue magenta brown, and
 hyprland_active_border = "rgba(bb9af7ff) rgba(7aa2f7ff) 45deg"   # optional window border gradient
 inactive_border = "#24283b"   # optional
 bar_text = "#bb9af7"          # optional: the text on OmniWM's workspace bar (cyan by default)
+bar_background = "#000000"    # optional: OmniWM's workspace bar itself (black for a dark theme, white for a light one)
 success = "#9ece6a"           # optional: the prompt after a command that worked (green by default)
 error = "#f7768e"             # optional: after one that failed (red)
 warning = "#e0af68"           # optional: Git changes (yellow)
@@ -165,7 +179,7 @@ app is not installed or not running.
 | --- | --- | --- |
 | Ghostty | `config-file = ?"~/.config/kadomo/current/theme/ghostty.conf"` in its config | `SIGUSR2` reloads it (1.2 and later) |
 | btop | `color_theme = "current"`: `~/.config/btop/themes/current.theme` links to the theme's `btop.theme` | `SIGUSR2` reloads it (1.3 and later) |
-| OmniWM | `kadomo-omniwm theme` puts `omniwm.toml`'s color tables in `~/.config/omniwm/settings.toml`, in place of the border colors there, and its `[workspaceBar.textColor]` in the default profile of `~/.config/omniwm/shell/shell.toml` (OmniWM's Custom Text Color; width, glow, and the rest stay yours; the colors from before Kadomo come back on uninstall) | OmniWM reloads both files when they change |
+| OmniWM | `kadomo-omniwm theme` puts `omniwm.toml`'s color tables in `~/.config/omniwm/settings.toml`, in place of the border colors there, and its `[workspaceBar.textColor]` in the default profile of `~/.config/omniwm/shell/shell.toml` (OmniWM's Custom Text Color; width, glow, and the rest stay yours; the colors from before Kadomo come back on uninstall). Its `[shell.theme]` becomes the shell theme `~/.config/omniwm/shell/themes/kadomo.toml`, which that profile uses and fills the bar with: a black bar for a dark theme, a white one for a light theme. OmniWM's own dark or light appearance follows | OmniWM reloads both files when they change |
 | Kadomo Menu | its theme is set to `kadomo`, which reads `kadomo-menu.toml` | it watches the file; set back to `kadomo` if its config named another theme |
 | Neovim | the `kadomo` colorscheme: `~/.config/nvim/colors/kadomo.lua` links to the theme's `neovim-colors.lua`, and a block in `init.lua` (or `init.vim`) selects it | every running Neovim showing it loads it again |
 | Neovim with LazyVim | `~/.config/nvim/lua/plugins/theme.lua` links to the theme's `neovim.lua`: `kadomo`, or a colorscheme plugin the theme names | the next time it starts |
@@ -308,7 +322,8 @@ share the theme's id):
 | gruvbox (dark) | `#ebdbb2` | `#a89984` | `#d79921` | `#b16286` | `#98971a` | `#d13a34` | `#d79921` | `#689d6a` | `#76705f` |
 | rose-pine (Dawn, light) | `#575279` | `#797593` | `#c27571` | `#907aa9` | `#286983` | `#b4637a` | `#bb7e2a` | `#c27571` | `#b0aab5` |
 | sora (dark) | `#c8d0e0` | `#9aa4b8` | `#80c8e0` | `#b0a0d8` | `#90c8a0` | `#c46c78` | `#d4b878` | `#78b8b0` | `#586478` |
-| solaris (dark) | `#ddd3e8` | `#9a8fab` | `#b48ee6` | `#c39be8` | `#8fbf8f` | `#e0707f` | `#e3c47a` | `#7cc4c4` | `#6f6283` |
+| solaris-dark (dark) | `#ddd3e8` | `#9a8fab` | `#b48ee6` | `#c39be8` | `#8fbf8f` | `#e0707f` | `#e3c47a` | `#7cc4c4` | `#6f6283` |
+| solaris-light (light) | `#575279` | `#797593` | `#907aa9` | `#907aa9` | `#286983` | `#b4637a` | `#bb7e2a` | `#56949f` | `#b0aab5` |
 | mr-robot (dark) | `#d0d8d7` | `#8a999c` | `#3a9e9e` | `#8a7fc0` | `#6fa58a` | `#c8484c` | `#c9b07a` | `#3fa7a7` | `#4f6870` |
 
 robzee84 ships tmac2k's `colors.toml` verbatim under its own synthwave

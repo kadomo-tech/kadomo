@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Draws the Solaris theme's CDE-style backdrops.
+"""Draws the Solaris themes' CDE-style backdrops.
 
 CDE desktops showed a palette color with a small pattern tiled over it, not a
 photo. This draws two, raised bricks lit from the top left like CDE's 3D
-controls and a flat CDE mauve, into themes/solaris/backgrounds/ and, after its
-own two, themes/synthwave/backgrounds/. They are full 4K,
+controls and a flat CDE mauve, into themes/solaris-dark/backgrounds/ and, after
+its own two, themes/synthwave/backgrounds/, and the same pair in light lavender
+into themes/solaris-light/backgrounds/. They are full 4K,
 since a crisp pattern blurs when macOS scales a small image up. Run it again
 after changing the colors below:
 
@@ -18,8 +19,14 @@ import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 W, H = 3840, 2160
-# Where they go: theme, and the number each file name starts with there.
-OUT = [("solaris", 3), ("synthwave", 2)]
+# Each set: the brick's face, lit edge, shadowed edge, and mortar, the flat
+# color, and where it goes (theme, and the number each file name starts with).
+SETS = [
+    # The dark theme's plum shades, with its background as the mortar.
+    ("#3a2c4d", "#4e3d66", "#2a1f38", "#1b1226", "#4a3a5e", [("solaris-dark", 3), ("synthwave", 2)]),
+    # Light lavender; "0-cde-" sorts ahead of 0-glow.png, so the bricks come first.
+    ("#e3d9f0", "#f3edfa", "#cbbde0", "#bfafd8", "#dcd0ec", [("solaris-light", 0)]),
+]
 
 
 def rgb(h):
@@ -40,12 +47,10 @@ def png(path, rows):
         f.write(chunk(b"IEND", b""))
 
 
-# Brick colors: the theme's plum shades, with its background as the mortar.
-face, light, shadow, mortar = rgb("#3a2c4d"), rgb("#4e3d66"), rgb("#2a1f38"), rgb("#1b1226")
 BW, BH, BEV, GAP = 96, 48, 4, 4
 
 
-def brick_row(y):
+def brick_row(y, face, light, shadow, mortar):
     course, yy = divmod(y, BH)
     off = (BW // 2) * (course % 2)
     row = bytearray()
@@ -63,15 +68,19 @@ def brick_row(y):
     return bytes(row)
 
 
-cache = {}
-rows = []
-for y in range(H):
-    key = (y // BH % 2, y % BH)
-    if key not in cache:
-        cache[key] = brick_row(y)
-    rows.append(cache[key])
-flat = rgb("#4a3a5e") * W
-for theme, n in OUT:
-    for name, image in ((f"{n}-cde-bricks.png", rows), (f"{n + 1}-cde-mauve.png", [flat] * H)):
-        png(os.path.join(ROOT, "themes", theme, "backgrounds", name), image)
-        print(f"themes/{theme}/backgrounds/{name}")
+for face, light, shadow, mortar, flat, out in SETS:
+    colors = [rgb(c) for c in (face, light, shadow, mortar)]
+    cache = {}
+    rows = []
+    for y in range(H):
+        key = (y // BH % 2, y % BH)
+        if key not in cache:
+            cache[key] = brick_row(y, *colors)
+        rows.append(cache[key])
+    flat_row = rgb(flat) * W
+    for theme, n in out:
+        # Solaris Light's flat one is lavender, not mauve.
+        plain = "lavender" if theme == "solaris-light" else "mauve"
+        for name, image in ((f"{n}-cde-bricks.png", rows), (f"{n + 1}-cde-{plain}.png", [flat_row] * H)):
+            png(os.path.join(ROOT, "themes", theme, "backgrounds", name), image)
+            print(f"themes/{theme}/backgrounds/{name}")

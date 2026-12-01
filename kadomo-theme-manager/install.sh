@@ -142,18 +142,22 @@ fi
 # theme, and is not a whole theme of your own, you get tmac2k.
 retired() { [[ "$1" == purple-night || "$1" == tokyo-night ]] && [[ ! -e "$USER_THEMES/$1/colors.toml" ]]; }
 
+# Solaris was renamed Solaris Dark; if it was your theme, you keep it under the new name.
+first=tmac2k
+if [[ "$(current_name 2>/dev/null)" == solaris ]] && ! theme_exists solaris; then first=solaris-dark; fi
+
 # The theme you have is kept: one of Kadomo's, or an external one (Kadomo
 # Menu's Omarchy themes) whose folder is still there.
 keep_current() { local name; name="$(current_name)" && ! retired "$name" && { theme_exists "$name" || external_theme_dir "$name" >/dev/null; }; }
 if ((DRY_RUN)); then
-    if keep_current; then echo "  ▶  would apply $(theme_label "$(current_name)") again"; else echo "  ▶  would apply tmac2k"; fi
+    if keep_current; then echo "  ▶  would apply $(theme_label "$(current_name)") again"; else echo "  ▶  would apply $first"; fi
 elif keep_current; then
     name="$(current_name)"
     echo "  ▶  applying $(theme_label "$name") again"
     "$BIN_DIR/theme-refresh" >/dev/null || "$SHARE/bin/theme-refresh" >/dev/null
 else
-    echo "  ▶  applying tmac2k"
-    "$SHARE/bin/theme-set" tmac2k >/dev/null
+    echo "  ▶  applying $first"
+    "$SHARE/bin/theme-set" "$first" >/dev/null
 fi
 
 if app_enabled kadomo-menu && menu_installed; then

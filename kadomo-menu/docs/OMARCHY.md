@@ -26,6 +26,7 @@ knows which provider it came from (`kadomo-menu theme provider`).
 | Omarchy Themes › Install from Git | type or paste an `https://` URL, then ↩ |
 | Omarchy Themes › Import Local Theme… | pick a folder with a `colors.toml` |
 | Omarchy Themes › Check for Updates | fetch newer versions of everything installed |
+| Omarchy Themes › Remove All Themes | delete every installed Omarchy theme (↩ twice to confirm); if one was active, Kadomo's theme comes back |
 | Use Kadomo Theme (in either list) | back to Kadomo's own theme |
 
 Selecting a theme row previews it on the launcher right away, before
@@ -68,8 +69,11 @@ Kadomo theme in `current/native.name`; `theme-set --native` goes back to it.
 `[omarchy] desktop = false` in config.toml keeps Omarchy themes on the
 launcher only. Without the theme manager they style only the launcher.
 
-A theme installed without its wallpapers (before they were kept, or when
-GitHub refused the download, such as at its hourly limit) is marked
+A theme installed without its wallpapers (before they were kept, after
+Omarchy moved its built-in themes' wallpapers to
+[omarchy-themes-backgrounds](https://github.com/omacom/omarchy-themes-backgrounds)
+in November 2026, or when GitHub refused the download, such as at its hourly
+limit) is marked
 incomplete. Applying it fetches it again in the background and applies it
 once more when the wallpapers arrive; Check for Updates does the same for all.
 The wallpaper changes on every Space.
@@ -88,6 +92,7 @@ kadomo-menu omarchy list                         # installed (* active), with no
 kadomo-menu omarchy apply official:nord
 kadomo-menu omarchy update [<id>]
 kadomo-menu omarchy remove <id>
+kadomo-menu omarchy remove --all                 # every installed Omarchy theme
 kadomo-menu theme provider                       # kadomo <theme> | omarchy <id>
 ```
 
@@ -225,8 +230,16 @@ Run it after an Omarchy release.
 - Rows show colors as a live preview, not thumbnails; the preview image is
   stored for later use.
 - GitHub limits unauthenticated API use to 60 requests an hour. Listing the
-  official themes takes three; installing one from the list takes one (to list
-  its wallpapers) and downloads its files at the listed commit.
+  official themes takes three; installing one from the list takes two (to
+  list its wallpapers, in the theme's folder and in Omarchy's separate
+  omarchy-themes-backgrounds repository, at a pinned commit of each) and
+  downloads its files at those commits. Checking an official theme for
+  updates takes none when it is current: the commits are asked of Git
+  (`git ls-remote`), which the limit does not count, and of the API only
+  where Git is unavailable. When the limit is spent, a theme installs without
+  its wallpapers and is marked incomplete; the limit resets within the hour.
+- Check for Updates follows the main Omarchy repository. New wallpapers in
+  omarchy-themes-backgrounds alone arrive with the next Omarchy change.
 - A theme in a subfolder of a Git repository works for GitHub links
   (`https://github.com/<owner>/<repo>/tree/<ref>/<path>`) only.
 - Themes imported from a folder are copies; import again to update.

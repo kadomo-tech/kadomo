@@ -48,8 +48,11 @@ check "omniwm: the border runs violet to cyan" has "$THEME/omniwm.toml" 'directi
 check "omniwm: violet first" bash -c "grep -A4 '^\[borders.gradient.start\]' '$THEME/omniwm.toml' | grep -qx 'red = 0.7294'"
 check "omniwm: the solid color is the first stop" bash -c "grep -A4 '^\[borders.color\]' '$THEME/omniwm.toml' | grep -qx 'green = 0.3529'"
 check "omniwm: the bar text is cyan by default" bash -c "grep -A4 '^\[workspaceBar.textColor\]' '$THEME/omniwm.toml' | grep -qx 'red = 0.3529'"
-check "omniwm: a theme can name its own bar text" bash -c "awk -f '$ROOT/lib/palette.awk' '$ROOT/themes/solaris/colors.toml' | grep -qx 'bar_text	#b48ee6'"
+check "omniwm: a theme can name its own bar text" bash -c "awk -f '$ROOT/lib/palette.awk' '$ROOT/themes/solaris-dark/colors.toml' | grep -qx 'bar_text	#b48ee6'"
 check "the launcher gets tmac2k too" has "$THEME/kadomo-menu.toml" 'border = ["#ba5aff", "#5ac8ff"]'
+check "omniwm: the bar is black under a dark theme" bash -c "grep -A2 '^\[shell.theme\]' '$THEME/omniwm.toml' | grep -qx 'background = \"#000000\"'"
+check "omniwm: and white under a light one" bash -c "awk -f '$ROOT/lib/palette.awk' '$ROOT/themes/white/colors.toml' | grep -qx 'bar_background	#ffffff'"
+check "omniwm: the shell theme says which mode it is" bash -c "grep -A1 '^\[shell.theme\]' '$THEME/omniwm.toml' | grep -qx 'mode = \"dark\"'"
 check "the launcher has square corners, like OmniWM" has "$THEME/kadomo-menu.toml" 'corner_radius = 0'
 
 echo "1. theme-set catppuccin"
@@ -71,8 +74,9 @@ check "the launcher goes light" has "$THEME/kadomo-menu.toml" 'appearance = "lig
 check "wallpaper" same "$(readlink "$CUR/background")" "$ROOT/themes/catppuccin-latte/backgrounds/0-glow.png"
 
 echo "3. theme-bg-next cycles and wraps"
-"$BIN/theme-bg-next" >/dev/null; check "second" same "$(bg)" 1-horizon.png
-"$BIN/theme-bg-next" >/dev/null; check "third" same "$(bg)" 2-drift.png
+"$BIN/theme-bg-next" >/dev/null; check "second" same "$(bg)" 1-color-fade.webp
+"$BIN/theme-bg-next" >/dev/null; check "third" same "$(bg)" 1-horizon.png
+"$BIN/theme-bg-next" >/dev/null; check "fourth, the last" same "$(bg)" 2-drift.png
 "$BIN/theme-bg-next" >/dev/null; check "back to the first" same "$(bg)" 0-glow.png
 check "theme-bg-set takes any image" "$BIN/theme-bg-set" "$ROOT/themes/gruvbox/backgrounds/1-horizon.png"
 check "  and points current/background at it" same "$(readlink "$CUR/background")" "$ROOT/themes/gruvbox/backgrounds/1-horizon.png"
@@ -582,6 +586,9 @@ printf 'tokyo-night\n' >"$HOME/.config/kadomo/current/theme.name"
 "$ROOT/install.sh" --only themes,btop >/dev/null 2>&1
 check "  so does Tokyo Night" same "$(cat "$HOME/.config/kadomo/current/theme.name")" tmac2k
 rm -rf -- "$HOME/.config/kadomo/themes/purple-night"
+printf 'solaris\n' >"$HOME/.config/kadomo/current/theme.name"
+"$ROOT/install.sh" --only themes,btop >/dev/null 2>&1
+check "  Solaris, renamed, becomes Solaris Dark" same "$(cat "$HOME/.config/kadomo/current/theme.name")" solaris-dark
 "$HOME/.local/bin/theme-set" --external "$ext" omarchy-tokyo-test "Tokyo Test" >/dev/null
 "$ROOT/install.sh" --only themes,btop >/dev/null 2>&1
 check "  or the external theme you had" same "$(cat "$HOME/.config/kadomo/current/theme.name")" omarchy-tokyo-test

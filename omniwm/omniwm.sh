@@ -40,6 +40,8 @@ OMNIWM_STATE_DIR="${KADOMO_STATE_DIR:-$HOME/Library/Application Support/kadomo}"
 OMNIWM_MANIFEST="$OMNIWM_STATE_DIR/omniwm-installed.txt"
 OMNIWM_BORDERS_BEFORE="$OMNIWM_STATE_DIR/omniwm-borders-before.toml"
 OMNIWM_TEXT_BEFORE="$OMNIWM_STATE_DIR/omniwm-text-before.toml"
+# The shell theme, bar fill, and appearance from before Kadomo's bar background.
+OMNIWM_SHELL_BEFORE="$OMNIWM_STATE_DIR/omniwm-shell-before.tsv"
 # The next / previous workspace keys Kadomo set; kadomo-omniwm restore-workspace-keys takes them off.
 OMNIWM_WORKSPACE_KEYS="$OMNIWM_STATE_DIR/omniwm-workspace-keys.txt"
 

@@ -75,7 +75,9 @@ theme-set catppuccin
 Switches Ghostty, OmniWM's focus border, Kadomo Menu, btop, Neovim (LazyVim too),
 Vim, VS Code, the Starship prompt, the wallpaper, and light/dark mode, all
 live. Included themes: `tmac2k`, `catppuccin`, `catppuccin-latte`, `gruvbox`,
-`rose-pine`, `sora`, `solaris`, `mr-robot`, `everforest`, `white`, `dark`, `hackerman`. Kadomo Menu can also install
+`rose-pine`, `sora`, `solaris-dark`, `solaris-light`, `mr-robot`, `everforest`, `white`, `dark`, `hackerman`,
+and the rest of Omarchy's official themes (`tokyo-night`, `nord`, `kanagawa`,
+`matte-black`, and [14 more](kadomo-theme-manager/README.md)). Kadomo Menu can also install
 [Omarchy themes](kadomo-menu/docs/OMARCHY.md)
 (Appearance › Omarchy Themes).
 

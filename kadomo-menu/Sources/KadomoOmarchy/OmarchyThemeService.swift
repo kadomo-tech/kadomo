@@ -77,7 +77,7 @@ public struct OmarchyThemeService: Sendable {
         }
         if let pinned, !OmarchyNames.isRefSafe(pinned) { throw OmarchyInstallError("'\(pinned)' is not an Omarchy release") }
         let sha: String
-        if let pinned { sha = pinned } else if let revision { sha = revision } else { sha = try await discoverOfficialThemes().revision }
+        if let pinned { sha = pinned } else if let revision { sha = revision } else { sha = try await headRevision(of: endpoints.officialRepo) }
         let download = library.stagingDirectory + "/download-" + UUID().uuidString
         defer { try? FileManager.default.removeItem(atPath: download) }
         try? FileManager.default.createDirectory(atPath: download, withIntermediateDirectories: true)
@@ -89,22 +89,24 @@ public struct OmarchyThemeService: Sendable {
         for file in ["shell.toml", "light.mode", "preview.png", "btop.theme", "vscode.json"] {
             if let data = try? await http.get(base + file) { try write(data, download + "/" + file) }
         }
-        // Its wallpapers: one listing call, then the files at the same commit.
-        // A failure is recorded, not swallowed: the theme installs, is marked
-        // incomplete, and the next update (or applying it) fetches it again.
+        // Its wallpapers, at pinned commits: the theme's own backgrounds/ (where
+        // Omarchy kept them until November 2026, and where a pinned release
+        // still has them), then the stills repository they moved to, which
+        // never replaces a file the theme ships. A failure is recorded, not
+        // swallowed: the theme installs, is marked incomplete, and the next
+        // update (or applying it) fetches it again.
         var complete = true, notes: [String] = []
-        let listing = "\(endpoints.githubAPI)/repos/\(endpoints.officialOwner)/\(endpoints.officialRepo)/contents/\(endpoints.officialThemesPath)/\(name)/backgrounds?ref=\(sha)"
+        let api = "\(endpoints.githubAPI)/repos/\(endpoints.officialOwner)"
         do {
-            if let data = try await http.get(listing, accept: "application/vnd.github+json") {
-                let files = OmarchyCatalogFormat.backgroundFiles(data).prefix(SafeThemeCopy.maxBackgrounds)
-                if !files.isEmpty { try? FileManager.default.createDirectory(atPath: download + "/backgrounds", withIntermediateDirectories: true) }
-                var missed = 0
-                for file in files {
-                    let encoded = file.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? file
-                    if let image = try? await http.get(base + "backgrounds/" + encoded) { try write(image, download + "/backgrounds/" + file) } else { missed += 1 }
-                }
-                if missed > 0 { complete = false; notes.append("\(missed) wallpaper\(missed == 1 ? "" : "s") could not be downloaded; Update tries again") }
-            }
+            var missed = try await fetchBackgrounds(
+                listing: "\(api)/\(endpoints.officialRepo)/contents/\(endpoints.officialThemesPath)/\(name)/backgrounds?ref=\(sha)",
+                from: base + "backgrounds/", into: download + "/backgrounds")
+            let stillsSHA = try await headRevision(of: endpoints.officialBackgroundsRepo)
+            missed += try await fetchBackgrounds(
+                listing: "\(api)/\(endpoints.officialBackgroundsRepo)/contents/\(name)?ref=\(stillsSHA)",
+                from: "\(endpoints.raw)/\(endpoints.officialOwner)/\(endpoints.officialBackgroundsRepo)/\(stillsSHA)/\(name)/",
+                into: download + "/backgrounds")
+            if missed > 0 { complete = false; notes.append("\(missed) wallpaper\(missed == 1 ? "" : "s") could not be downloaded; Update tries again") }
         } catch {
             complete = false
             notes.append("wallpapers not fetched (\(error.message)); Update tries again")
@@ -112,6 +114,34 @@ public struct OmarchyThemeService: Sendable {
         return try library.install(from: download, source: OmarchySource(kind: .official, location: name, ref: pinned),
                                    name: OmarchyNames.display(name), revision: sha, author: pinned.map { "Omarchy \($0)" } ?? "Omarchy",
                                    complete: complete, notes: notes)
+    }
+
+    /// The commit an official repository's default branch is at. Asked of Git,
+    /// which GitHub does not count against the API's 60 requests an hour; of
+    /// the API only where Git is missing or fails.
+    private func headRevision(of repo: String) async throws(OmarchyInstallError) -> String {
+        let location = OmarchyGitLocation(repository: "\(endpoints.github)/\(endpoints.officialOwner)/\(repo)", ref: nil, subpath: nil)
+        if let sha = try? OmarchyGit.remoteRevision(location), sha.count == 40, sha.allSatisfy(\.isHexDigit) { return sha }
+        let head = "\(endpoints.githubAPI)/repos/\(endpoints.officialOwner)/\(repo)/commits/HEAD"
+        return try OmarchyCatalogFormat.commit(try await http.require(head, accept: "application/vnd.github+json"))
+    }
+
+    /// Downloads the still images a GitHub folder listing names into `folder`,
+    /// skipping names already there. A folder that does not exist has none.
+    /// Returns how many could not be downloaded.
+    private func fetchBackgrounds(listing: String, from base: String, into folder: String) async throws(OmarchyInstallError) -> Int {
+        guard let data = try await http.get(listing, accept: "application/vnd.github+json") else { return 0 }
+        let fm = FileManager.default
+        var have = Set((try? fm.contentsOfDirectory(atPath: folder)) ?? [])
+        var missed = 0
+        for file in OmarchyCatalogFormat.backgroundFiles(data) where !have.contains(file) && have.count < SafeThemeCopy.maxBackgrounds {
+            let encoded = file.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? file
+            guard let image = try? await http.get(base + encoded) else { missed += 1; continue }
+            try? fm.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            try write(image, folder + "/" + file)
+            have.insert(file)
+        }
+        return missed
     }
 
     /// Clones a public HTTPS repository (or a folder in one) and installs it.
@@ -199,9 +229,9 @@ public struct OmarchyThemeService: Sendable {
                 guard (record.files ?? 1) < OmarchyLibrary.filesVersion else { return .upToDate }
                 return .updated(try await installOfficial(record.source.location, pinned: record.source.ref))
             case .official:
-                let listing = try await discoverOfficialThemes()
-                guard listing.revision != record.sourceRevision || (record.files ?? 1) < OmarchyLibrary.filesVersion else { return .upToDate }
-                let updated = try await installOfficial(record.source.location, revision: listing.revision)
+                let revision = try await headRevision(of: endpoints.officialRepo)
+                guard revision != record.sourceRevision || (record.files ?? 1) < OmarchyLibrary.filesVersion else { return .upToDate }
+                let updated = try await installOfficial(record.source.location, revision: revision)
                 let same = updated.appearance == record.appearance && updated.warnings == record.warnings && (record.files ?? 1) == OmarchyLibrary.filesVersion
                 return same ? .upToDate : .updated(updated)
             case .git:
@@ -218,6 +248,13 @@ public struct OmarchyThemeService: Sendable {
     }
 
     public func removeTheme(id: String) throws(OmarchyInstallError) { try library.remove(id: id) }
+
+    /// Removes each theme, carrying on past failures. Returns "id: reason" for each that failed.
+    public func removeThemes(ids: [String]) -> [String] {
+        ids.compactMap { id -> String? in
+            do { try library.remove(id: id); return nil } catch { return "\(id): \(error)" }
+        }
+    }
 
     private func write(_ data: Data, _ path: String) throws(OmarchyInstallError) {
         do { try data.write(to: URL(fileURLWithPath: path)) } catch { throw OmarchyInstallError("could not write \(path): \(error.localizedDescription)") }

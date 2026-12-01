@@ -54,7 +54,14 @@ public struct OmarchyEndpoints: Sendable {
     public var officialOwner = "omacom"
     public var officialRepo = "omarchy"
     public var officialThemesPath = "themes"
+    /// The built-in themes' wallpapers, one folder per theme at its root.
+    /// They were `themes/<name>/backgrounds` in the main repository until
+    /// November 2026.
+    public var officialBackgroundsRepo = "omarchy-themes-backgrounds"
     public var githubAPI = "https://api.github.com"
+    /// Where the repositories are for Git itself, which GitHub does not count
+    /// against the API's hourly limit.
+    public var github = "https://github.com"
     public var raw = "https://raw.githubusercontent.com"
     public var communityCatalog = "https://omarchytheme.com/api/v1/themes.json"
     public init() {}
