@@ -30,7 +30,7 @@ WORK=""
 # The bundled build. Update these together when a new version is built into release/.
 RELEASE_VERSION="0.1.0"
 RELEASE_ZIP="$ROOT/release/KadomoMenu-$RELEASE_VERSION-x86_64-arm64.zip"
-RELEASE_SHA256="6c56285d50207f103699a0e3fadb790a57d1a6c9274de36c72cea3ca4a74b370"
+RELEASE_SHA256="a5cabb4f9d8ee0c0090f54aac6503174b6d51b40262830b83666089e758727bf"
 ZIP_PATH="$RELEASE_ZIP"
 
 # The default theme's font, pinned to a Nerd Fonts release and checked against its SHA-256.
