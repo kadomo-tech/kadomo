@@ -31,6 +31,15 @@ enum DesktopThemes {
         }
     }
 
+    /// The theme Kadomo starts with, and goes back to when the theme in use is uninstalled.
+    static let defaultTheme = "tmac2k"
+
+    /// Shows one of Kadomo's own desktop themes (`theme-set <name>`).
+    static func applyNative(_ name: String, done: @escaping @MainActor (String?) -> Void = { _ in }) {
+        guard let bin = themeSet else { done(nil); return }
+        Executor.run(.exec(path: bin, args: [name]), title: "Theme \(name)") { done($0) }
+    }
+
     /// Back to the last of Kadomo's own desktop themes. Does nothing when one
     /// is already showing.
     static func restoreNative(done: @escaping @MainActor (String?) -> Void = { _ in }) {

@@ -3,8 +3,10 @@ import AppKit
 import KadomoMenuCore
 import KadomoOmarchy
 
-/// Appearance › Omarchy Themes: browse, install, preview, apply, update, and
-/// remove Omarchy themes. Everything here goes through `OmarchyThemeService`;
+/// Omarchy themes in the launcher. Installed ones are listed in Appearance ›
+/// Themes beside Kadomo's own; Appearance › Import Omarchy Themes adds them
+/// (one at a time or all at once) and Appearance › Uninstall Custom Themes removes
+/// them. Everything here goes through `OmarchyThemeService`;
 /// the launcher sees only `ExternalThemeProvider`. Network, Git, and file work
 /// runs off the main thread; menus and previews come from memory.
 final class OmarchyIntegration: ExternalThemeProvider {
@@ -13,20 +15,23 @@ final class OmarchyIntegration: ExternalThemeProvider {
     var notify: ((String, Bool) -> Void)?
     var activate: ((String) -> String?)?
     var themeGeneration: (() -> Int)?
+    var kadomoThemeNames: (() -> Set<String>)?
 
     static let root = OmarchyCategory.root
-    static let installed = OmarchyCategory.installed
-    static let official = root + "/official"
-    static let community = root + "/community"
+    static let official = OmarchyCategory.official
+    static let community = OmarchyCategory.community
     static let git = OmarchyCategory.git
+    static let uninstall = OmarchyCategory.uninstall
 
     private let service = OmarchyThemeService()
     private var records: [OmarchyThemeRecord] = []
     private var problems: [String] = []
     private var cache = OmarchyCatalogCache()
     private var loaded = false
-    /// Running jobs: key → what the status row says.
-    private var busy: [String: String] = [:]
+    /// Install, update, removal, and catalog work runs one job at a time, in
+    /// the order it was asked for. The running job and what it says now:
+    private var running: (key: String, message: String)?
+    private var queued: [Job] = []
     private var catalogErrors: [String: String] = [:]
     /// Preview themes by item id (nil: that item has no usable palette).
     private var previews: [String: Theme?] = [:]
@@ -76,7 +81,7 @@ final class OmarchyIntegration: ExternalThemeProvider {
     }
 
     func completeForDesktop(_ themeID: String) {
-        guard let rec = record(themeID), (rec.files ?? 1) < OmarchyLibrary.filesVersion, rec.source.kind != .local, busy["update"] == nil else { return }
+        guard let rec = record(themeID), (rec.files ?? 1) < OmarchyLibrary.filesVersion, rec.source.kind != .local, !isQueued("update") else { return }
         update([themeID], message: "Fetching \(rec.name)'s wallpapers…")
     }
 
@@ -128,121 +133,196 @@ final class OmarchyIntegration: ExternalThemeProvider {
 
     // MARK: Menu
 
+    /// Official theme names ("Tokyo Night"), for telling community themes with the same name apart.
+    private var officialNames: Set<String> {
+        var names = Set((cache.official?.themes ?? []).map(OmarchyNames.display))
+        for rec in records where rec.source.kind == .official { names.insert(rec.name) }
+        return names
+    }
+
+    /// The title an installed theme has in the launcher: "Omarchy Nord", "Omarchy Nord (Community)".
+    private func title(_ rec: OmarchyThemeRecord, _ official: Set<String>) -> String {
+        OmarchyNames.menuTitle(rec.name, official: rec.source.kind == .official, officialNames: official)
+    }
+
+    /// Official themes Omarchy still ships, then the ones it dropped that the
+    /// community catalog names a release for: (slug, title, release if retired).
+    private func officialEntries() -> [(slug: String, title: String, release: String?)] {
+        guard let official = cache.official else { return [] }
+        var out = official.themes.map { (slug: $0, title: OmarchyNames.display($0), release: String?.none) }
+        let current = Set(official.themes)
+        for entry in cache.community?.themes ?? [] where entry.builtin && !current.contains(entry.slug) {
+            guard let release = service.officialRelease(of: entry) else { continue }
+            out.append((entry.slug, entry.name, release))
+        }
+        return out
+    }
+
+    /// Kadomo themes that share a name with an official Omarchy theme but are
+    /// Kadomo's own (White is Braun-style, not Omarchy's White), so they do not count as included.
+    private static let kadomoOriginals: Set<String> = ["white"]
+
+    /// Official Omarchy themes Kadomo ships its own copy of, by slug.
+    private var includedOfficial: Set<String> { (kadomoThemeNames?() ?? []).subtracting(Self.kadomoOriginals) }
+
+    /// What Import All Official Themes installs: not installed yet, and not one Kadomo already includes.
+    private func officialToImport() -> [(slug: String, title: String, release: String?)] {
+        let installed = Set(records.map(\.id)), included = includedOfficial
+        return officialEntries().filter { !installed.contains("official:" + $0.slug) && !included.contains($0.slug) }
+    }
+
+    /// What Import All Community Themes installs: the catalog's own themes, not installed yet.
+    private func communityToImport() -> [OmarchyCommunityTheme] {
+        let installed = Set(records.map(\.id))
+        return (cache.community?.themes ?? []).filter { e in !e.builtin && !(installID(e).map(installed.contains) ?? false) }
+    }
+
     func items(activeThemeID: String?) -> [Item] {
         let root = Self.root
+        let working = running == nil ? nil : "Working…"
+        let catalogs = cache.official != nil || cache.community != nil
         var items: [Item] = [
-            .category(root, "Omarchy Themes", subtitle: "Themes from the Omarchy community", icon: "swatchpalette.fill",
-                      parent: Categories.appearance, order: 0, keywords: ["omarchy", "theme", "community"]),
-            Item(id: Self.installed, title: "Installed", subtitle: "\(records.count) Omarchy theme\(records.count == 1 ? "" : "s")",
-                 kind: .category, parent: root, icon: .symbol("checkmark.circle"), keywords: ["omarchy"], order: 0, source: "omarchy"),
+            Item(id: root, title: "Import Omarchy Themes", subtitle: "Official and community themes from Omarchy", kind: .category,
+                 parent: Categories.appearance, icon: .symbol("arrow.down.circle"),
+                 keywords: ["omarchy", "import", "download", "install", "themes", "community"], hint: working, order: 20, source: "omarchy"),
             Item(id: Self.official, title: "Official Themes", subtitle: "From github.com/omacom/omarchy", kind: .category, parent: root,
-                 icon: .symbol("star"), keywords: ["omarchy", "browse"], order: 1, source: "omarchy"),
+                 icon: .symbol("star"), keywords: ["omarchy", "official", "browse"], order: 3, source: "omarchy"),
             Item(id: Self.community, title: "Community Themes", subtitle: "From omarchytheme.com", kind: .category, parent: root,
-                 icon: .symbol("person.3"), keywords: ["omarchy", "browse", "gallery"], order: 2, source: "omarchy"),
-            Item(id: Self.git, title: "Install from Git", subtitle: "Any public https:// repository", kind: .category, parent: root,
-                 icon: .symbol("arrow.down.circle"), keywords: ["omarchy", "install", "url", "repository"], order: 3, source: "omarchy",
-                 takesInput: true),
+                 icon: .symbol("person.3"), keywords: ["omarchy", "community", "browse", "gallery"], order: 4, source: "omarchy"),
+            Item(id: Self.git, title: "Install from Git", subtitle: "Type or paste a theme repository's https:// URL", kind: .category,
+                 parent: root, icon: .symbol("link"), keywords: ["omarchy", "install", "github", "url", "repository"], order: 5,
+                 source: "omarchy", takesInput: true),
             Item(id: "omarchy-git:install", title: "Install from Git URL", subtitle: "Type or paste an https:// URL, then press ↩",
                  parent: Self.git, icon: .symbol("arrow.down.circle"), action: .builtin("omarchy.install-git"), keepOpen: true,
                  source: "omarchy", searchable: false),
+            Item(id: "omarchy:install-clipboard", title: "Install from Copied URL", subtitle: "Copy a theme repository's https:// URL, then press ↩",
+                 parent: root, icon: .symbol("doc.on.clipboard"), keywords: ["omarchy", "install", "github", "url", "clipboard", "paste"],
+                 action: .builtin("omarchy.install-clipboard"), keepOpen: true, order: 6, source: "omarchy"),
             Item(id: "omarchy:import", title: "Import Local Theme…", subtitle: "A folder with a colors.toml", parent: root,
                  icon: .symbol("folder.badge.plus"), keywords: ["omarchy", "import", "folder"], action: .builtin("omarchy.import-local"),
-                 order: 4, source: "omarchy"),
+                 order: 7, source: "omarchy"),
+            Item(id: "omarchy:refresh", title: catalogs ? "Refresh Theme List" : "Download Theme List",
+                 subtitle: catalogs ? "Check Omarchy and omarchytheme.com for new themes" : "Fetch the lists of official and community themes",
+                 parent: root, icon: .symbol("arrow.clockwise"), keywords: ["omarchy", "refresh", "themes"],
+                 action: .builtin("omarchy.refresh"), keepOpen: true, order: catalogs ? 9 : 0, source: "omarchy"),
         ]
-        if !records.isEmpty {
-            items.append(Item(id: "omarchy:update-all", title: "Check for Updates", subtitle: "Fetch newer versions of installed themes",
-                              parent: root, icon: .symbol("arrow.triangle.2.circlepath"), keywords: ["omarchy", "update"],
-                              action: .builtin("omarchy.update-all"), keepOpen: true, order: 5, source: "omarchy"))
-            items.append(Item(id: "omarchy:remove-all", title: "Remove All Themes",
-                              subtitle: "Delete all \(records.count) installed Omarchy theme\(records.count == 1 ? "" : "s")",
-                              parent: root, icon: .symbol("trash"), keywords: ["omarchy", "uninstall", "remove", "delete"],
-                              action: .builtin("omarchy.remove-all"), confirm: true, keepOpen: true, order: 6, source: "omarchy"))
+        let official = officialToImport(), community = communityToImport()
+        if !official.isEmpty {
+            items.append(Item(id: "omarchy:import-all-official", title: "Import All Official Themes",
+                              subtitle: "\(official.count) theme\(official.count == 1 ? "" : "s") from Omarchy itself, with their wallpapers",
+                              parent: root, icon: .symbol("square.and.arrow.down.on.square"), keywords: ["omarchy", "import", "all", "official"],
+                              action: .builtin("omarchy.import-all-official"), confirm: true, keepOpen: true, order: 1, source: "omarchy"))
         }
-        if activeThemeID != nil {
-            items.append(Item(id: "omarchy:use-kadomo", title: "Use Kadomo Theme", subtitle: "Switch back to Kadomo's own theme",
-                              parent: root, icon: .symbol("arrow.uturn.backward"), keywords: ["kadomo", "theme", "reset"],
-                              action: .builtin("theme.provider:kadomo"), keepOpen: true, order: -5, source: "omarchy"))
+        if !community.isEmpty {
+            items.append(Item(id: "omarchy:import-all-community", title: "Import All Community Themes",
+                              subtitle: "\(community.count) theme\(community.count == 1 ? "" : "s") from omarchytheme.com; this can take a few minutes",
+                              parent: root, icon: .symbol("square.and.arrow.down.on.square"), keywords: ["omarchy", "import", "all", "community"],
+                              action: .builtin("omarchy.import-all-community"), confirm: true, keepOpen: true, order: 2, source: "omarchy"))
+        }
+        if !records.isEmpty {
+            items.append(Item(id: "omarchy:update-all", title: "Check for Updates", subtitle: "Fetch newer versions of installed Omarchy themes",
+                              parent: root, icon: .symbol("arrow.triangle.2.circlepath"), keywords: ["omarchy", "update"],
+                              action: .builtin("omarchy.update-all"), keepOpen: true, order: 8, source: "omarchy"))
         }
         if let status = statusRow() { items.append(status) }
 
-        let installedIDs = Set(records.map(\.id))
+        // Installed themes: in Appearance › Themes, in name order with Kadomo's own.
+        let names = officialNames
         for rec in records {
-            var subtitle = rec.source.summary
+            var subtitle = "Omarchy · " + rec.source.summary
             if rec.compatibilityStatus == .stale { subtitle += " · using its last good colors" }
             if let error = rec.lastError { subtitle += " · \(error)" }
             items.append(Item(
-                id: "omarchy-theme:\(rec.id)", title: rec.name, subtitle: subtitle, parent: Self.installed,
-                icon: .symbol("swatchpalette"), keywords: ["omarchy", "theme", rec.author ?? ""].filter { !$0.isEmpty },
+                id: "omarchy-theme:\(rec.id)", title: title(rec, names), subtitle: subtitle, parent: Categories.themes,
+                icon: .symbol("swatchpalette"), keywords: ["omarchy", "theme", rec.slug, rec.author ?? ""].filter { !$0.isEmpty },
                 action: .builtin("omarchy.apply:\(rec.id)"),
                 secondary: [
                     SecondaryAction("Apply", .builtin("omarchy.apply:\(rec.id)"), icon: .symbol("checkmark")),
                     SecondaryAction("Update", .builtin("omarchy.update:\(rec.id)"), icon: .symbol("arrow.triangle.2.circlepath")),
                     SecondaryAction("Show in Finder", .revealInFinder(service.library.themeDirectory(rec.slug)), icon: .symbol("folder")),
-                    SecondaryAction("Remove", .builtin("omarchy.remove:\(rec.id)"), icon: .symbol("trash"), confirm: true),
+                    SecondaryAction("Uninstall", .builtin("omarchy.remove:\(rec.id)"), icon: .symbol("trash"), confirm: true),
                 ],
-                hint: rec.id == activeThemeID ? "current" : nil, keepOpen: true, order: rec.id == activeThemeID ? -1 : 0, source: "omarchy"))
+                hint: rec.id == activeThemeID ? "current" : nil, keepOpen: true, source: "omarchy"))
         }
 
-        if let official = cache.official {
-            for name in official.themes {
-                let id = "official:\(name)"
-                let have = installedIDs.contains(id)
-                items.append(Item(
-                    id: "omarchy-official:\(name)", title: OmarchyNames.display(name),
-                    subtitle: have ? "Installed · ↩ applies it" : "↩ installs and applies it", parent: Self.official,
-                    icon: .symbol("swatchpalette"), keywords: ["omarchy", "official", name],
-                    action: .builtin(have ? "omarchy.apply:\(id)" : "omarchy.install-official:\(name)"),
-                    hint: id == activeThemeID ? "current" : (have ? "installed" : nil), keepOpen: true, source: "omarchy"))
+        // Appearance › Uninstall Custom Themes: only while something is installed. Kadomo's own themes never appear here.
+        if !records.isEmpty {
+            let n = records.count
+            items.append(Item(id: Self.uninstall, title: "Uninstall Custom Themes", subtitle: "\(n) imported Omarchy theme\(n == 1 ? "" : "s")",
+                              kind: .category, parent: Categories.appearance, icon: .symbol("trash"),
+                              keywords: ["uninstall", "remove", "delete", "omarchy", "themes"], hint: working, order: 21, source: "omarchy"))
+            items.append(Item(id: "omarchy:remove-all", title: "Uninstall All Custom Themes",
+                              subtitle: "Remove all \(n) imported theme\(n == 1 ? "" : "s") and their wallpapers",
+                              parent: Self.uninstall, icon: .symbol("trash"), keywords: ["omarchy", "uninstall", "remove", "delete", "all"],
+                              action: .builtin("omarchy.remove-all"), confirm: true, keepOpen: true, order: -1, source: "omarchy"))
+            for rec in records {
+                items.append(Item(id: "omarchy-uninstall:\(rec.id)", title: title(rec, names), subtitle: "Remove this theme and its wallpapers",
+                                  parent: Self.uninstall, icon: .symbol("swatchpalette"),
+                                  keywords: ["uninstall", "remove", "delete", rec.slug], action: .builtin("omarchy.remove:\(rec.id)"),
+                                  hint: rec.id == activeThemeID ? "current" : nil, confirm: true, keepOpen: true, source: "omarchy"))
             }
         }
-        // Official themes Omarchy has since dropped, from the release the
-        // community catalog names.
-        let current = Set(cache.official?.themes ?? [])
-        for entry in cache.community?.themes ?? [] where entry.builtin && !current.contains(entry.slug) && cache.official != nil {
-            guard let release = service.officialRelease(of: entry) else { continue }
+
+        let installedIDs = Set(records.map(\.id))
+        let included = includedOfficial
+        for entry in officialEntries() {
             let id = "official:\(entry.slug)"
             let have = installedIDs.contains(id)
-            items.append(Item(
-                id: "omarchy-official:\(entry.slug)", title: entry.name,
-                subtitle: "From Omarchy \(release), no longer in Omarchy · " + (have ? "Installed · ↩ applies it" : "↩ installs and applies it"),
-                parent: Self.official, icon: .symbol("swatchpalette"), keywords: ["omarchy", "official", entry.slug, release],
-                action: .builtin(have ? "omarchy.apply:\(id)" : "omarchy.install-official:\(entry.slug)"),
-                hint: id == activeThemeID ? "current" : (have ? "installed" : nil), keepOpen: true, order: 1, source: "omarchy"))
-        }
-        items.append(Item(id: "omarchy:refresh-official", title: cache.official == nil ? "Load Official Themes" : "Refresh List",
-                          subtitle: cache.official.map { "Fetched \($0.fetchedAt.formatted(date: .abbreviated, time: .shortened)) · \($0.branch)" }
-                              ?? "Lists the themes in Omarchy's repository",
-                          parent: Self.official, icon: .symbol("arrow.clockwise"), action: .builtin("omarchy.refresh-official"),
-                          keepOpen: true, order: cache.official == nil ? -1 : 1000, source: "omarchy", searchable: false))
-
-        if let community = cache.community {
-            for entry in community.themes {
-                let id = installID(entry)
-                let have = id.map(installedIDs.contains) ?? false
-                var subtitle = [entry.author.map { "by \($0)" }, entry.description].compactMap { $0 }.joined(separator: " · ")
-                if entry.builtin { subtitle = "Official · " + subtitle }
-                var secondary = [SecondaryAction("Open Repository", .openURL(entry.repository), icon: .symbol("safari"))]
-                if let id, have { secondary.insert(SecondaryAction("Apply", .builtin("omarchy.apply:\(id)"), icon: .symbol("checkmark")), at: 0) }
-                items.append(Item(
-                    id: "omarchy-community:\(entry.slug)", title: entry.name, subtitle: subtitle, parent: Self.community,
-                    icon: .symbol("swatchpalette"), keywords: ["omarchy", entry.author ?? "", entry.slug].filter { !$0.isEmpty },
-                    action: .builtin(have ? "omarchy.apply:\(id ?? "")" : "omarchy.install-community:\(entry.slug)"),
-                    secondary: secondary, hint: id != nil && id == activeThemeID ? "current" : (have ? "installed" : nil),
-                    keepOpen: true, source: "omarchy"))
+            let retired = entry.release.map { "From Omarchy \($0), no longer in Omarchy · " } ?? ""
+            let item: Item
+            if have {
+                item = Item(id: "omarchy-official:\(entry.slug)", title: entry.title, subtitle: retired + "Installed · ↩ updates it",
+                            parent: Self.official, icon: .symbol("checkmark.circle"), keywords: ["omarchy", "official", entry.slug],
+                            action: .builtin("omarchy.update:\(id)"),
+                            secondary: [SecondaryAction("Apply", .builtin("omarchy.apply:\(id)"), icon: .symbol("checkmark"))],
+                            hint: id == activeThemeID ? "current" : "installed", keepOpen: true, order: entry.release == nil ? 0 : 1, source: "omarchy")
+            } else if included.contains(entry.slug) {
+                item = Item(id: "omarchy-official:\(entry.slug)", title: entry.title, subtitle: "Included with Kadomo · ↩ applies it from Themes",
+                            parent: Self.official, icon: .symbol("checkmark.seal"), keywords: ["omarchy", "official", entry.slug],
+                            action: .builtin("theme.kadomo:\(entry.slug)"), hint: "included", keepOpen: true,
+                            order: entry.release == nil ? 0 : 1, source: "omarchy")
+            } else {
+                item = Item(id: "omarchy-official:\(entry.slug)", title: entry.title, subtitle: retired + "↩ installs and applies it",
+                            parent: Self.official, icon: .symbol("arrow.down.circle"), keywords: ["omarchy", "official", entry.slug],
+                            action: .builtin("omarchy.install-official:\(entry.slug)"), keepOpen: true,
+                            order: entry.release == nil ? 0 : 1, source: "omarchy")
             }
+            items.append(item)
         }
-        items.append(Item(id: "omarchy:refresh-community", title: cache.community == nil ? "Load Community Themes" : "Refresh List",
-                          subtitle: cache.community.map { "\($0.themes.count) themes · fetched \($0.fetchedAt.formatted(date: .abbreviated, time: .shortened))" }
-                              ?? "omarchytheme.com, a third-party catalog",
-                          parent: Self.community, icon: .symbol("arrow.clockwise"), action: .builtin("omarchy.refresh-community"),
-                          keepOpen: true, order: cache.community == nil ? -1 : 1000, source: "omarchy", searchable: false))
+        if cache.official == nil {
+            items.append(Item(id: "omarchy:refresh-official", title: "Load Official Themes", subtitle: "Lists the themes in Omarchy's repository",
+                              parent: Self.official, icon: .symbol("arrow.clockwise"), action: .builtin("omarchy.refresh-official"),
+                              keepOpen: true, order: -1, source: "omarchy", searchable: false))
+        }
+
+        for entry in cache.community?.themes ?? [] {
+            let id = installID(entry)
+            let have = id.map(installedIDs.contains) ?? false
+            var about = [entry.author.map { "by \($0)" }, entry.description].compactMap { $0 }.joined(separator: " · ")
+            if entry.builtin { about = "Official · " + about }
+            var secondary = [SecondaryAction("Open Repository", .openURL(entry.repository), icon: .symbol("safari"))]
+            if let id, have { secondary.insert(SecondaryAction("Apply", .builtin("omarchy.apply:\(id)"), icon: .symbol("checkmark")), at: 0) }
+            items.append(Item(
+                id: "omarchy-community:\(entry.slug)", title: entry.name,
+                subtitle: have ? "Installed · ↩ updates it" + (about.isEmpty ? "" : " · " + about) : about, parent: Self.community,
+                icon: .symbol(have ? "checkmark.circle" : "arrow.down.circle"),
+                keywords: ["omarchy", "community", entry.author ?? "", entry.slug].filter { !$0.isEmpty },
+                action: .builtin(have ? "omarchy.update:\(id ?? "")" : "omarchy.install-community:\(entry.slug)"),
+                secondary: secondary, hint: id != nil && id == activeThemeID ? "current" : (have ? "installed" : nil),
+                keepOpen: true, source: "omarchy"))
+        }
+        if cache.community == nil {
+            items.append(Item(id: "omarchy:refresh-community", title: "Load Community Themes", subtitle: "omarchytheme.com, a third-party catalog",
+                              parent: Self.community, icon: .symbol("arrow.clockwise"), action: .builtin("omarchy.refresh-community"),
+                              keepOpen: true, order: -1, source: "omarchy", searchable: false))
+        }
         return items
     }
 
     private func statusRow() -> Item? {
         let text: String, icon: String
-        if let job = busy.values.sorted().first {
-            text = job + (busy.count > 1 ? " (+\(busy.count - 1) more)" : "")
+        if let running {
+            text = running.message + (queued.isEmpty ? "" : " · then \(queued.count) more")
             icon = "hourglass"
         } else if let problem = catalogErrors.values.sorted().first ?? problems.first {
             text = problem
@@ -261,8 +341,7 @@ final class OmarchyIntegration: ExternalThemeProvider {
         case "omarchy.apply":
             if let error = activate?(arg) { notify?(error, true) }
         case "omarchy.install-official":
-            let revision = cache.official?.themes.contains(arg) == true ? cache.official?.revision : nil
-            let fallback = retiredRelease(arg)
+            let (revision, fallback) = officialSource(arg)
             install("official:\(arg)", "Installing \(OmarchyNames.display(arg))…") { s in
                 try await s.installOfficial(arg, revision: revision, fallback: fallback)
             }
@@ -272,17 +351,35 @@ final class OmarchyIntegration: ExternalThemeProvider {
                 break
             }
             install(installID(entry) ?? arg, "Installing \(entry.name)…") { s in try await s.installCommunity(entry) }
+        case "omarchy.import-all-official":
+            let entries = officialToImport().map { e in
+                let (revision, fallback) = officialSource(e.slug)
+                let slug = e.slug
+                return (name: e.title, work: { @Sendable (s: OmarchyThemeService) async throws -> OmarchyThemeRecord in
+                    try await s.installOfficial(slug, revision: revision, fallback: fallback)
+                })
+            }
+            installMany("import-all:official", "every official Omarchy theme", entries)
+        case "omarchy.import-all-community":
+            let entries = communityToImport().map { entry in
+                (name: entry.name, work: { @Sendable (s: OmarchyThemeService) async throws -> OmarchyThemeRecord in
+                    try await s.installCommunity(entry)
+                })
+            }
+            installMany("import-all:community", "every community Omarchy theme", entries)
         case "omarchy.install-git":
             guard let url = input, !url.isEmpty else {
                 notify?("Type or paste an https:// Git URL, then press ↩", true)
                 break
             }
-            do {
-                let loc = try OmarchyGitLocation.parse(url)
-                install("git:\(loc.repository)", "Installing \(loc.themeName)…") { s in try s.installFromGit(url) }
-            } catch {
-                notify?(error.message, true)
+            installGit(url)
+        case "omarchy.install-clipboard":
+            let text = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard text.lowercased().hasPrefix("https://") else {
+                notify?("Copy a theme repository's https:// URL first, or use Install from Git", true)
+                break
             }
+            installGit(text)
         case "omarchy.import-local":
             chooseFolder()
             return false
@@ -291,19 +388,22 @@ final class OmarchyIntegration: ExternalThemeProvider {
         case "omarchy.update-all":
             update(records.map(\.id))
         case "omarchy.remove":
-            let name = record(arg)?.name ?? arg
-            run("remove:\(arg)", "Removing \(name)…", apply: false) { s in
+            let name = record(arg).map { title($0, officialNames) } ?? arg
+            run("remove:\(arg)", "Uninstalling \(name)…", apply: false) { s, _ in
                 try s.removeTheme(id: arg)
-                return ("Removed \(name)", nil)
+                return ("Uninstalled \(name)", nil)
             }
         case "omarchy.remove-all":
             let ids = records.map(\.id)
             guard !ids.isEmpty else { notify?("No Omarchy themes installed", false); break }
-            run("remove-all", "Removing \(ids.count) Omarchy themes…", apply: false) { s in
+            run("remove-all", "Uninstalling \(ids.count) Omarchy themes…", apply: false) { s, _ in
                 let failed = s.removeThemes(ids: ids)
-                if !failed.isEmpty { throw OmarchyInstallError("could not remove " + failed.joined(separator: "; ")) }
-                return ("Removed \(ids.count) Omarchy theme\(ids.count == 1 ? "" : "s")", nil)
+                if !failed.isEmpty { throw OmarchyInstallError("could not uninstall " + failed.joined(separator: "; ")) }
+                return ("Uninstalled \(ids.count) Omarchy theme\(ids.count == 1 ? "" : "s")", nil)
             }
+        case "omarchy.refresh":
+            refreshCatalog(official: true)
+            refreshCatalog(official: false)
         case "omarchy.refresh-official":
             refreshCatalog(official: true)
         case "omarchy.refresh-community":
@@ -314,21 +414,62 @@ final class OmarchyIntegration: ExternalThemeProvider {
         return true
     }
 
+    /// The commit to install an official theme from, and the release for one Omarchy dropped.
+    private func officialSource(_ slug: String) -> (revision: String?, fallback: String?) {
+        (cache.official?.themes.contains(slug) == true ? cache.official?.revision : nil, retiredRelease(slug))
+    }
+
+    private func installGit(_ url: String) {
+        do {
+            let loc = try OmarchyGitLocation.parse(url)
+            install("git:\(loc.repository)", "Installing \(loc.themeName)…") { s in try s.installFromGit(url) }
+        } catch {
+            notify?(error.message, true)
+        }
+    }
+
     private func install(_ key: String, _ message: String, _ work: @escaping @Sendable (OmarchyThemeService) async throws -> OmarchyThemeRecord) {
-        run(key, message, apply: true) { s in
+        run(key, message, apply: true) { s, _ in
             let rec = try await work(s)
             let warning = rec.warnings.isEmpty ? "" : " (\(rec.warnings.count) note\(rec.warnings.count == 1 ? "" : "s"): kadomo-menu omarchy list)"
-            return ("Installed \(rec.name)\(warning)", rec.id)
+            return ("Installed Omarchy \(rec.name)\(warning)", rec.id)
+        }
+    }
+
+    /// Installs several themes in one job, saying "3 of 18 · Nord" as it goes.
+    /// Nothing is applied. One that fails does not stop the rest; the result
+    /// lists how many failed and why (the first three).
+    private func installMany(_ key: String, _ label: String,
+                             _ entries: [(name: String, work: @Sendable (OmarchyThemeService) async throws -> OmarchyThemeRecord)]) {
+        guard !entries.isEmpty else { notify?("Nothing new to import", false); return }
+        let total = entries.count
+        run(key, "Installing \(label)…", apply: false) { s, progress in
+            var installed = 0
+            var failed: [(String, String)] = []
+            for (i, entry) in entries.enumerated() {
+                progress("Installing \(i + 1) of \(total) · \(entry.name)")
+                do {
+                    _ = try await entry.work(s)
+                    installed += 1
+                } catch {
+                    failed.append((entry.name, (error as? OmarchyInstallError)?.message ?? error.localizedDescription))
+                }
+            }
+            let done = "Installed \(installed) theme\(installed == 1 ? "" : "s")"
+            if failed.isEmpty { return (done + " · find them in Appearance › Themes", nil) }
+            let reasons = failed.prefix(3).map { "\($0.0) (\($0.1))" }.joined(separator: ", ") + (failed.count > 3 ? ", …" : "")
+            throw OmarchyInstallError(installed == 0 ? "Couldn't install \(label): \(reasons)" : "\(done). \(failed.count) failed: \(reasons)")
         }
     }
 
     private func update(_ ids: [String], message: String? = nil) {
         guard !ids.isEmpty else { return }
-        run("update", message ?? (ids.count == 1 ? "Checking \(record(ids[0])?.name ?? ids[0]) for updates…" : "Checking \(ids.count) themes for updates…"), apply: true) { s in
+        run("update", message ?? (ids.count == 1 ? "Checking \(record(ids[0])?.name ?? ids[0]) for updates…" : "Checking \(ids.count) themes for updates…"), apply: true) { s, progress in
             var updated: [String] = [], failed: [String] = []
             let active = ActiveThemeState.load().activeTheme
             var reapply: String?
-            for id in ids {
+            for (i, id) in ids.enumerated() {
+                if ids.count > 1 { progress("Checking \(i + 1) of \(ids.count) · \(s.library.record(id: id)?.name ?? id)") }
                 do {
                     if case .updated(let rec) = try await s.updateTheme(id: id) {
                         updated.append(rec.name)
@@ -346,7 +487,7 @@ final class OmarchyIntegration: ExternalThemeProvider {
 
     private func refreshCatalog(official: Bool) {
         let key = official ? "official" : "community"
-        run("catalog:\(key)", official ? "Loading official themes…" : "Loading community themes…", apply: false) { s in
+        run("catalog:\(key)", official ? "Loading official themes…" : "Loading community themes…", apply: false) { s, _ in
             if official {
                 let listing = try await s.discoverOfficialThemes()
                 return ("\(listing.themes.count) official themes", nil)
@@ -356,37 +497,68 @@ final class OmarchyIntegration: ExternalThemeProvider {
         }
     }
 
-    /// Runs a job off the main thread, then reloads the library and the cache
-    /// and, for installs, applies the theme unless the user picked another
-    /// theme in the meantime.
+    /// One piece of background work. `work` gets the service and a way to say
+    /// how far it has got; it returns what to tell the user and, for
+    /// installs, the theme to apply.
+    private struct Job {
+        let key: String
+        let message: String
+        let apply: Bool
+        let generation: Int
+        let work: @Sendable (OmarchyThemeService, @escaping @Sendable (String) -> Void) async throws -> (String, String?)
+    }
+
+    private func isQueued(_ key: String) -> Bool {
+        running?.key == key || queued.contains { $0.key == key }
+    }
+
+    /// Queues a job. Jobs run one at a time, off the main thread; after each
+    /// the library and the cache are reloaded and, for installs, the theme is
+    /// applied unless the user picked another theme after asking for it.
     private func run(_ key: String, _ message: String, apply: Bool,
-                     _ work: @escaping @Sendable (OmarchyThemeService) async throws -> (String, String?)) {
-        guard busy[key] == nil else { notify?("Already working on it: \(message)", false); return }
-        busy[key] = message
+                     _ work: @escaping @Sendable (OmarchyThemeService, @escaping @Sendable (String) -> Void) async throws -> (String, String?)) {
+        guard !isQueued(key) else { notify?("Already working on it: \(message)", false); return }
+        queued.append(Job(key: key, message: message, apply: apply, generation: themeGeneration?() ?? 0, work: work))
+        if running == nil { startNext() } else { onChange?() }
+    }
+
+    private func startNext() {
+        guard running == nil, !queued.isEmpty else { return }
+        let job = queued.removeFirst()
+        running = (job.key, job.message)
         onChange?()
-        let generation = themeGeneration?() ?? 0
         let service = self.service
+        let key = job.key
+        let progress: @Sendable (String) -> Void = { [weak self] text in
+            Task { @MainActor in
+                guard let self, self.running?.key == key else { return }
+                self.running?.message = text
+                self.onChange?()
+            }
+        }
         Task.detached(priority: .userInitiated) {
             let outcome: Result<(String, String?), Error>
-            do { outcome = .success(try await work(service)) } catch { outcome = .failure(error) }
+            do { outcome = .success(try await job.work(service, progress)) } catch { outcome = .failure(error) }
             let (records, problems) = service.library.records()
             let cache = service.loadCache()
             let failure: String? = if case .failure(let e) = outcome { (e as? OmarchyInstallError)?.message ?? e.localizedDescription } else { nil }
             let success: (String, String?)? = try? outcome.get()
             await MainActor.run { [weak self] in
                 guard let self else { return }
-                self.busy[key] = nil
+                self.running = nil
                 self.cache = cache
                 if key.hasPrefix("catalog:") { self.catalogErrors[key] = failure.map { "Could not refresh: \($0)" } }
                 self.setRecords(records, problems)
                 if let failure {
                     self.notify?(failure, true)
                 } else if let (text, themeID) = success {
-                    if apply, let themeID, (self.themeGeneration?() ?? 0) == generation {
-                        if let error = self.activate?(themeID) { self.notify?(error, true); return }
+                    if job.apply, let themeID, (self.themeGeneration?() ?? 0) == job.generation, let error = self.activate?(themeID) {
+                        self.notify?(error, true)
+                    } else {
+                        self.notify?(text, false)
                     }
-                    self.notify?(text, false)
                 }
+                self.startNext()
             }
         }
     }
@@ -419,7 +591,8 @@ final class OmarchyIntegration: ExternalThemeProvider {
             lines.append("  \(rec.id): \(rec.compatibilityStatus.rawValue)\(rec.lastError.map { " · \($0)" } ?? "")")
         }
         lines += (problems + catalogErrors.values.sorted()).map { "  \($0)" }
-        lines += busy.values.sorted().map { "  running: \($0)" }
+        if let running { lines.append("  running: \(running.message)") }
+        lines += queued.map { "  queued: \($0.message)" }
         return lines
     }
 

@@ -74,9 +74,8 @@ check "the launcher goes light" has "$THEME/kadomo-menu.toml" 'appearance = "lig
 check "wallpaper" same "$(readlink "$CUR/background")" "$ROOT/themes/catppuccin-latte/backgrounds/0-glow.png"
 
 echo "3. theme-bg-next cycles and wraps"
-"$BIN/theme-bg-next" >/dev/null; check "second" same "$(bg)" 1-color-fade.webp
-"$BIN/theme-bg-next" >/dev/null; check "third" same "$(bg)" 1-horizon.png
-"$BIN/theme-bg-next" >/dev/null; check "fourth, the last" same "$(bg)" 2-drift.png
+"$BIN/theme-bg-next" >/dev/null; check "second" same "$(bg)" 1-horizon.png
+"$BIN/theme-bg-next" >/dev/null; check "third, the last" same "$(bg)" 2-drift.png
 "$BIN/theme-bg-next" >/dev/null; check "back to the first" same "$(bg)" 0-glow.png
 check "theme-bg-set takes any image" "$BIN/theme-bg-set" "$ROOT/themes/gruvbox/backgrounds/1-horizon.png"
 check "  and points current/background at it" same "$(readlink "$CUR/background")" "$ROOT/themes/gruvbox/backgrounds/1-horizon.png"
@@ -167,7 +166,7 @@ check "there is no theme-install command (Kadomo Menu installs from git)" [ ! -e
 
 echo "7. five quick theme-sets: the last wins and nothing is half-applied"
 for round in 1 2 3 4 5; do
-    for name in gruvbox rose-pine sora tmac2k catppuccin catppuccin-latte; do
+    for name in gruvbox rose-pine glacier tmac2k catppuccin catppuccin-latte; do
         "$BIN/theme-set" "$name" >/dev/null 2>&1 &
         sleep 0.05
     done

@@ -1,43 +1,56 @@
 # Omarchy themes
 
-Kadomo Menu has two theme systems, side by side:
+Appearance › **Themes** lists every theme you have, in name order: Kadomo's
+own (the launcher's TOML themes, [THEMES.md](THEMES.md), or with the theme
+manager installed the desktop themes that style every app) and the Omarchy
+themes you imported from the [Omarchy](https://github.com/omacom/omarchy)
+ecosystem. Pick any of them the same way. Applying an Omarchy theme styles the
+launcher and, with the theme manager installed, every app the theme manager
+styles and the wallpaper, just as a Kadomo theme does.
 
-- **Kadomo Themes** (Appearance › Kadomo Themes): Kadomo's own. The launcher's
-  TOML themes ([THEMES.md](THEMES.md)) and, with the theme manager installed,
-  the desktop themes that style every app. Always there, offline, and never
-  dependent on anything below.
-- **Omarchy Themes** (Appearance › Omarchy Themes): an optional integration that
-  installs themes from the [Omarchy](https://github.com/omacom/omarchy)
-  ecosystem. Applying one styles the launcher and, with the theme manager
-  installed, every app the theme manager styles and the wallpaper, just as a
-  Kadomo theme does.
+Imported themes are named "Omarchy <Name>" (Omarchy Tokyo Night), so they
+never read like one of Kadomo's. A community theme with the same name as an
+official one gets "(Community)" after it.
 
-They are separate libraries with separate storage, parsers, installers, and
-menus. Only one theme styles the launcher at a time, and the launcher always
-knows which provider it came from (`kadomo-menu theme provider`).
+Only the menu is shared. Behind it the two stay separate libraries with
+separate storage, parsers, and installers: Kadomo's themes are always there,
+offline, and never depend on the Omarchy integration. Only one theme styles
+the launcher at a time, and the launcher always knows which provider it came
+from (`kadomo-menu theme provider`).
 
 ## Using it
 
 | Where | What |
 | --- | --- |
-| Omarchy Themes › Installed | your Omarchy themes; ↩ applies, ⇥ for Update, Show in Finder, Remove |
-| Omarchy Themes › Official Themes | the themes in Omarchy's repository (Load Official Themes the first time), plus official themes Omarchy has since dropped, from the release the community catalog names (Osaka Jade from v4.0.6, say) |
-| Omarchy Themes › Community Themes | the omarchytheme.com catalog, plus a few themes Kadomo bundles (`OmarchyCatalogFormat.bundledCommunity`, such as Robzee84); type to search by name, author, or description |
-| Omarchy Themes › Install from Git | type or paste an `https://` URL, then ↩ |
-| Omarchy Themes › Import Local Theme… | pick a folder with a `colors.toml` |
-| Omarchy Themes › Check for Updates | fetch newer versions of everything installed |
-| Omarchy Themes › Remove All Themes | delete every installed Omarchy theme (↩ twice to confirm); if one was active, Kadomo's theme comes back |
-| Use Kadomo Theme (in either list) | back to Kadomo's own theme |
+| Themes | every theme, Kadomo's and imported; ↩ applies. On an Omarchy theme, ⇥ for Update, Show in Finder, Uninstall |
+| Import Omarchy Themes › Import All Official Themes | install every official theme not installed yet, with its wallpapers (asks first). Themes Kadomo already includes (Catppuccin, Gruvbox, …) are skipped; Kadomo's own White is a different theme, so Omarchy's White is not |
+| Import Omarchy Themes › Import All Community Themes | install every catalog theme not installed yet (asks first; this can take a few minutes) |
+| Import Omarchy Themes › Official Themes | the themes in Omarchy's repository, plus official themes Omarchy has since dropped, from the release the community catalog names (Osaka Jade from v4.0.6, say). ↩ installs and applies one; on an installed one ↩ updates it. One Kadomo includes says so, and ↩ applies Kadomo's copy |
+| Import Omarchy Themes › Community Themes | the omarchytheme.com catalog, plus a few themes Kadomo bundles (`OmarchyCatalogFormat.bundledCommunity`, such as Robzee84); type to search by name, author, or description. ↩ as for official themes |
+| Import Omarchy Themes › Install from Git | type or paste an `https://` URL, then ↩ |
+| Import Omarchy Themes › Install from Copied URL | install the repository whose `https://` URL is on the clipboard |
+| Import Omarchy Themes › Import Local Theme… | pick a folder with a `colors.toml` |
+| Import Omarchy Themes › Check for Updates | fetch newer versions of everything installed |
+| Import Omarchy Themes › Download / Refresh Theme List | fetch both lists (official and community) |
+| Uninstall Custom Themes | one row per imported theme, and Uninstall All Custom Themes at the top; each asks first. Only there while something is imported. Kadomo's own themes can't be uninstalled here |
 
-Selecting a theme row previews it on the launcher right away, before
-anything is installed when the catalog lists its colors. ↩ installs (if
-needed) and applies: the launcher at once, then the rest of the desktop in
-the background (below). Moving off the row, Escape, or closing the launcher
-puts back the theme you had; previews never touch the other apps. Use Kadomo
-Theme puts the launcher and the desktop back on your last Kadomo theme. So
-does picking any theme under Kadomo Themes, or switching the desktop theme
-with `theme-set`. Your Omarchy pick is remembered for next time, and nothing
-is uninstalled.
+Installs, updates, uninstalls, and list refreshes run one at a time, in the
+order you asked for them. The status row at the top of Import Omarchy Themes
+says what is running ("Installing 3 of 18 · Nord · then 1 more"), and both
+sections show "Working…" meanwhile. When some themes in an Import All fail,
+the result says how many and why (the first three); the rest are installed.
+
+Selecting an Omarchy theme row previews it on the launcher right away,
+before anything is installed when the catalog lists its colors. ↩ installs
+(if needed) and applies: the launcher at once, then the rest of the desktop
+in the background (below). Moving off the row, Escape, or closing the
+launcher puts back the theme you had; previews never touch the other apps.
+Picking one of Kadomo's themes, or switching the desktop theme with
+`theme-set`, goes back to Kadomo's provider. Your Omarchy pick is remembered
+for next time, and nothing is uninstalled.
+
+Uninstalling the theme in use switches the desktop to Kadomo's default theme
+(tmac2k) and the launcher to Kadomo's theme.
 
 ## Every app and the wallpaper
 
@@ -201,10 +214,10 @@ Themes from Git, catalogs, and folders are untrusted data.
 | Catalog or GitHub unreachable | The browser keeps the last cached list and shows the error on a status row; installed themes keep working offline |
 | Omarchy changes its format | New or updated themes that no longer validate are refused with the reason; installed ones keep their last good appearance |
 | The adapter is upgraded | Installed themes are revalidated in the background; one that fails is marked stale and keeps its last good appearance |
-| The active Omarchy theme is gone or its metadata is unreadable | The launcher switches to Kadomo's theme (config.toml's, else Kadomo Dark), says so in a toast, and `kadomo-menu status` lists it |
+| The active Omarchy theme is gone or its metadata is unreadable | The launcher switches to Kadomo's theme (config.toml's, else Kadomo Dark) and the desktop to tmac2k, says so in a toast, and `kadomo-menu status` lists it |
 | An install fails | The current theme stays; the error shows in the launcher |
 | The theme manager cannot apply it (too old, a broken template) | The launcher keeps the Omarchy theme and says the other apps did not follow; the desktop keeps the theme it had |
-| The active Omarchy theme is removed | Launcher and desktop go back to your last Kadomo theme |
+| The active Omarchy theme is uninstalled | The desktop goes to Kadomo's default theme (tmac2k), the launcher to Kadomo's theme |
 | `[omarchy] enabled = false` | The Omarchy menu and commands are gone; Kadomo's theme is shown; installed Omarchy themes and your Omarchy pick are kept for when it is turned back on |
 | Built without it (`KADOMO_OMARCHY=0 tools/dev-build.sh`) | The same, at build time: the app does not contain the module |
 

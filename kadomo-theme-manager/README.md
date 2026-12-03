@@ -13,30 +13,23 @@ Or pick one in Kadomo Menu under **Appearance › Themes** (Ctrl+Option+Shift+Sp
 goes straight there), and a wallpaper under **Appearance › Backgrounds**
 (Ctrl+Option+Space). Every theme there styles every app, the menu included.
 
-Built in: **tmac2k** (the original Kadomo look with its neon wallpapers, and the default),
-Catppuccin, Catppuccin Latte (light), Gruvbox, Rosé Pine (Dawn, light),
-[Sora](https://soratheme.com/), and [Robzee84](https://github.com/robzolkos/omarchy-robzee84-theme)
-(its synthwave cityscape wallpapers, in tmac2k's colors), Solaris Dark (the purple
-CDE desktop of Sun's Solaris workstations), Solaris Light (its daytime twin:
-Rosé Pine Dawn's paper and ink with its purple as the accent, on light
-lavender), Mr. Robot (the dark cyan of Elliot's
-desktop and the show's slate posters, with a hex dump wallpaper that says hello),
+Built in are the same thirteen themes, palettes, and wallpapers as
+[Ondara](https://github.com/tmac2k/gnome-ondara)'s: **tmac2k** (the original
+Kadomo look with its neon wallpapers, and the default), Catppuccin, Catppuccin
+Latte (light), Gruvbox, Rosé Pine (Dawn, light), Glacier (deep blue-black and
+an ethereal cyan, from [Sora](https://soratheme.com/)), Night Shift (dark teal
+on teal-black, with cinematic teal wallpapers), Solaris Dark (the purple CDE
+desktop of Sun's Solaris workstations), Solaris Light (its daytime twin: Rosé
+Pine Dawn's paper and ink with its purple as the accent, on lavender),
 Everforest (Omarchy's forest-green palette, with a plain backdrop instead of
 a photo), White (light: Braun-style off-white and black ink with one
 signal orange, after Dieter Rams), Dark (monochrome: the #1e1e1e gray of
 macOS Recovery, grays up to white, and system blue only as the accent), and
-Hackerman (Omarchy's green-on-navy terminal palette and its wallpapers).
+Hackerman (Omarchy's green-on-navy terminal palette, with the teal wallpapers).
 
-The rest of [Omarchy](https://github.com/omacom/omarchy)'s official themes
-are built in too (and Omarchy's wallpapers are added after Kadomo's own in
-Catppuccin, Catppuccin Latte, Gruvbox, Rosé Pine, and Everforest), each with Omarchy's palette (`colors.toml`), its wallpapers
-(from [omarchy-themes-backgrounds](https://github.com/omacom/omarchy-themes-backgrounds)),
-and its `btop.theme` when it has one: Anduril Bluechip, Ethereal, Flexoki
-Light (light), Jade Horse, Kanagawa, Last Horizon, Lumon, Lupine (light),
-Matte Black, Miasma, Nord, Retro 82, Ristretto, Solitude, Starship, Tokyo
-Night, Vantablack, and White Omarchy (light; Omarchy's White, renamed because
-`white` is Kadomo's own). They are copies as of December 2026 and do not
-update themselves; Kadomo Menu's Omarchy Themes installs the current ones.
+Omarchy's other official themes (Tokyo Night, Nord, Kanagawa, Matte Black, and
+the rest) are not built in: Kadomo Menu's Import Omarchy Themes installs the
+current ones, and Uninstall Custom Themes removes them again.
 
 ## Install
 
@@ -316,18 +309,14 @@ share the theme's id):
 | Theme | text | secondary | directory | branch | success | error | changes | runtime | separator |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | tmac2k (dark) | `#d1d1d1` | `#707070` | `#ba5aff` | `#5ea2ff` | `#5ac8ff` | `#ff4f9a` | `#905aff` | `#5ac8ff` | `#555555` |
-| robzee84 (dark) | `#d1d1d1` | `#707070` | `#ba5aff` | `#5ea2ff` | `#5ac8ff` | `#ff4f9a` | `#905aff` | `#5ac8ff` | `#555555` |
 | catppuccin (dark) | `#cdd6f4` | `#a6adc8` | `#89b4fa` | `#f5c2e7` | `#a6e3a1` | `#f38ba8` | `#f9e2af` | `#94e2d5` | `#64687d` |
 | catppuccin-latte (light) | `#4c4f69` | `#6c6f85` | `#1e66f5` | `#c764ad` | `#3d9829` | `#d20f39` | `#be7919` | `#179299` | `#a5a7b4` |
 | gruvbox (dark) | `#ebdbb2` | `#a89984` | `#d79921` | `#b16286` | `#98971a` | `#d13a34` | `#d79921` | `#689d6a` | `#76705f` |
 | rose-pine (Dawn, light) | `#575279` | `#797593` | `#c27571` | `#907aa9` | `#286983` | `#b4637a` | `#bb7e2a` | `#c27571` | `#b0aab5` |
-| sora (dark) | `#c8d0e0` | `#9aa4b8` | `#80c8e0` | `#b0a0d8` | `#90c8a0` | `#c46c78` | `#d4b878` | `#78b8b0` | `#586478` |
+| glacier (dark) | `#c8d0e0` | `#9aa4b8` | `#80c8e0` | `#b0a0d8` | `#90c8a0` | `#c46c78` | `#d4b878` | `#78b8b0` | `#586478` |
 | solaris-dark (dark) | `#ddd3e8` | `#9a8fab` | `#b48ee6` | `#c39be8` | `#8fbf8f` | `#e0707f` | `#e3c47a` | `#7cc4c4` | `#6f6283` |
-| solaris-light (light) | `#575279` | `#797593` | `#907aa9` | `#907aa9` | `#286983` | `#b4637a` | `#bb7e2a` | `#56949f` | `#b0aab5` |
-| mr-robot (dark) | `#d0d8d7` | `#8a999c` | `#3a9e9e` | `#8a7fc0` | `#6fa58a` | `#c8484c` | `#c9b07a` | `#3fa7a7` | `#4f6870` |
-
-robzee84 ships tmac2k's `colors.toml` verbatim under its own synthwave
-wallpapers, so its row is identical; only the backgrounds differ.
+| solaris-light (light) | `#575279` | `#797593` | `#907aa9` | `#907aa9` | `#286983` | `#b4637a` | `#bb7e2a` | `#56949f` | `#9893a5` |
+| night-shift (dark) | `#d0d8d7` | `#8a999c` | `#3a9e9e` | `#8a7fc0` | `#6fa58a` | `#c8484c` | `#c9b07a` | `#3fa7a7` | `#4f6870` |
 
 tmac2k's six hues all run violet to cyan, so it sets `success` (its cyan),
 `error` (a neon pink), and `warning` (violet) itself. A theme can also ship its own
@@ -380,7 +369,7 @@ or Kadomo takes it out of its registry when VS Code is gone already), and a
 
 ## Themes from git
 
-Install a theme from a Git URL in Kadomo Menu (Appearance › Omarchy Themes ›
+Install a theme from a Git URL in Kadomo Menu (Appearance › Import Omarchy Themes ›
 Install from Git), which clones over HTTPS only, with hooks, submodules, and
 symlinks off; see [Omarchy themes](../kadomo-menu/docs/OMARCHY.md). There is
 no command line installer.

@@ -12,7 +12,7 @@ Where themes come from, later ones replacing earlier ones with the same id:
    (inherits `kadomo-dark` unless it says otherwise)
 
 Select one with `theme = "<id>"` in config.toml, `kadomo-menu theme set <id>`,
-or Appearance › Kadomo Themes. Saving a theme file applies it immediately. A theme
+or Appearance › Themes. Saving a theme file applies it immediately. A theme
 with an error is rejected as a whole; the last valid theme stays on screen
 and the error shows at the bottom of the launcher and in
 `kadomo-menu config check`. Themes contain no code.
@@ -118,8 +118,9 @@ More in [examples/themes](../examples/themes).
 
 ## Omarchy themes
 
-Omarchy themes are a separate, optional theme system with their own menu
-(Appearance › Omarchy Themes), storage, and installer; they are never stored
+Omarchy themes are a separate, optional theme system with their own storage
+and installer (Appearance › Import Omarchy Themes), listed in Appearance ›
+Themes beside these; they are never stored
 as files here and never needed by anything on this page. See
 [OMARCHY.md](OMARCHY.md). While one is active, `kadomo-menu theme current`
 prints `omarchy:<id>`, and setting any theme above makes Kadomo's theme active

@@ -139,7 +139,7 @@ public enum Categories {
     public static let home: [Item] = [
         .category(apps, "Apps", subtitle: "Launch and manage applications", icon: "square.grid.2x2", order: 0, keywords: ["apps", "programs"]),
         .category(appearance, "Appearance", subtitle: "Themes and dark mode", icon: "paintpalette", order: 1, keywords: ["theme", "look"]),
-        .category(themes, "Kadomo Themes", subtitle: "Kadomo's own themes", icon: "swatchpalette", parent: appearance, order: 0, keywords: ["theme"]),
+        .category(themes, "Themes", subtitle: "Every installed theme", icon: "swatchpalette", parent: appearance, order: 0, keywords: ["theme"]),
         .category(keybinds, "Keybinds", subtitle: "Keyboard reference", icon: "keyboard", order: 2, keywords: ["shortcuts", "keys", "help"]),
         .category(services, "Services", subtitle: "Background services and daemons", icon: "server.rack", order: 3, keywords: ["daemons", "background"]),
         .category(about, "About", subtitle: "Kadomo Menu settings and info", icon: "info.circle", order: 5, keywords: ["kadomo", "launcher", "preferences", "reload", "quit"]),

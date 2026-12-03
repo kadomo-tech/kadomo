@@ -77,9 +77,9 @@ Empty categories are hidden.
 
 ## Built-in ids
 
-Categories: `apps`, `appearance`, `appearance/themes` (Kadomo Themes),
-`appearance/omarchy` (Omarchy Themes, with `/installed`, `/official`,
-`/community`, `/git`), `keybinds`,
+Categories: `apps`, `appearance`, `appearance/themes` (Themes: Kadomo's and imported Omarchy themes),
+`appearance/omarchy` (Import Omarchy Themes, with `/official`,
+`/community`, `/git`), `appearance/omarchy-uninstall` (Uninstall Custom Themes), `keybinds`,
 `services`, `system`, `settings` (inside System),
 `about`. Items: `app:<bundle id>`, `sys:lock`, `sys:sleep`, `sys:restart`,
 `set:<pane id>`, `theme:<id>`, … — `kadomo-menu commands list` prints all of

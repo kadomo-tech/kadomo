@@ -58,6 +58,20 @@ public enum OmarchyNames {
         }.joined(separator: " ")
     }
 
+    /// The name an installed theme has in Appearance › Themes, where it sits
+    /// beside Kadomo's own: "Omarchy Tokyo Night". A theme from anywhere but
+    /// Omarchy itself that has the same name as an official theme gets
+    /// " (Community)" after it, so no two rows read the same.
+    /// `officialNames` are the official themes' plain names ("Tokyo Night").
+    public static func menuTitle(_ name: String, official: Bool, officialNames: Set<String>) -> String {
+        var base = name.trimmingCharacters(in: .whitespaces)
+        if base.lowercased().hasPrefix("omarchy ") { base = String(base.dropFirst("omarchy ".count)) }
+        if base.isEmpty { base = name }
+        let title = "Omarchy " + base
+        let clashes = officialNames.contains { $0.caseInsensitiveCompare(base) == .orderedSame }
+        return !official && clashes ? title + " (Community)" : title
+    }
+
     /// Omarchy's own rule for theme folder names.
     public static func isValid(_ name: String) -> Bool {
         guard let first = name.unicodeScalars.first, !name.isEmpty, name.count <= 100 else { return false }

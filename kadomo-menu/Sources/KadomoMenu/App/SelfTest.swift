@@ -148,10 +148,15 @@ extension SelfTest {
         let state = ActiveThemeState.load()
         check("selection persisted", state.activeTheme == ThemeSelection(provider: .omarchy, themeId: "local:omarchy-tokyo-test-theme"), "\(state)")
         launcher.rebuild(sync: true)
-        check("separate menus", launcher.model.catalog.item("appearance/omarchy") != nil && launcher.model.catalog.item(Categories.themes) != nil)
-        check("installed row", launcher.model.catalog.item("omarchy-theme:local:omarchy-tokyo-test-theme")?.hint == "current")
-        check("kadomo list has no omarchy rows", !launcher.model.catalog.items.contains { $0.parent == Categories.themes && $0.source == "omarchy" })
-        check("use kadomo row", launcher.model.catalog.item("theme-provider:kadomo") != nil)
+        // One Themes list: the Omarchy theme sits beside Kadomo's, with its own import and uninstall sections.
+        let row = launcher.model.catalog.item("omarchy-theme:local:omarchy-tokyo-test-theme")
+        check("one themes list", row?.parent == Categories.themes && row?.hint == "current", "\(String(describing: row))")
+        check("omarchy name", row?.title == "Omarchy Tokyo Test", row?.title ?? "")
+        check("import section", launcher.model.catalog.item(OmarchyCategory.root)?.title == "Import Omarchy Themes")
+        check("uninstall section", launcher.model.catalog.item(OmarchyCategory.uninstall) != nil
+              && launcher.model.catalog.item("omarchy:remove-all")?.confirm == true
+              && launcher.model.catalog.item("omarchy-uninstall:local:omarchy-tokyo-test-theme")?.confirm == true)
+        check("no use kadomo row", launcher.model.catalog.item("theme-provider:kadomo") == nil && launcher.model.catalog.item("omarchy:use-kadomo") == nil)
 
         // Back to Kadomo: the Omarchy pick is remembered, nothing is uninstalled.
         check("switch to kadomo", await call(["theme", "set", "kadomo-dark"]).status == 0 && launcher.theme.id == "kadomo-dark")
@@ -165,12 +170,12 @@ extension SelfTest {
 
         // Preview while selected; leaving restores; the active theme never changes.
         launcher.rebuild(sync: true)
-        launcher.show(category: OmarchyCategory.installed)
+        launcher.show(category: Categories.themes, query: "Omarchy Tokyo Test")
         launcher.apply(.handled)
         check("preview shows", launcher.shownTheme.id.hasPrefix("preview:") && launcher.theme.id == "kadomo-dark", launcher.shownTheme.id)
         launcher.apply(launcher.model.handle(.command(.close, CaretContext())))
         check("preview ends on leaving the row", launcher.shownTheme.id == "kadomo-dark", launcher.shownTheme.id)
-        launcher.show(category: OmarchyCategory.installed)
+        launcher.show(category: Categories.themes, query: "Omarchy Tokyo Test")
         launcher.apply(.handled)
         launcher.hide()
         check("cancel restores", launcher.shownTheme.id == "kadomo-dark" && ActiveThemeState.load().activeTheme.provider == .kadomo)
@@ -194,7 +199,19 @@ extension SelfTest {
         check("last good appearance kept", launcher.theme.id.hasPrefix("omarchy:"), launcher.theme.id)
         _ = await call(["omarchy", "list"])
         check("corrupt omarchy falls back", launcher.activeState.activeTheme.provider == .kadomo && !launcher.theme.id.hasPrefix("omarchy:"), launcher.theme.id)
+        if DesktopThemes.available {
+            var calls = ""
+            for _ in 0..<40 {
+                calls = (try? String(contentsOfFile: log, encoding: .utf8)) ?? ""
+                if calls.contains("\n\(DesktopThemes.defaultTheme)|") || calls.hasPrefix("\(DesktopThemes.defaultTheme)|") { break }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            check("desktop: back to the default theme", calls.split(separator: "\n").last.map { $0 == "\(DesktopThemes.defaultTheme)|" } ?? false, calls)
+            try? FileManager.default.removeItem(atPath: log)
+        }
         check("removal of a broken theme", await call(["omarchy", "remove", "local:omarchy-tokyo-test-theme"]).status == 0)
+        launcher.rebuild(sync: true)
+        check("uninstall section gone when none", launcher.model.catalog.item(OmarchyCategory.uninstall) == nil)
 
         // Turned off: no Omarchy menu or commands; Kadomo themes as before.
         let config = (try? String(contentsOfFile: Paths.configFile, encoding: .utf8)) ?? ""

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Installs the theme manager: the theme-* commands in ~/.local/bin, the
 # built-in themes (tmac2k, Catppuccin, Catppuccin Latte, Gruvbox,
-# Rosé Pine, Sora), and the wiring that makes each app follow the current theme:
+# Rosé Pine, Glacier, and the rest of Ondara's), and the wiring that makes each app follow the current theme:
 #   Ghostty             a line in its config that reads the theme's colors
 #   Kadomo Menu         its theme set to "kadomo", plus a Desktop Themes list
 #   OmniWM              its focus border colors in settings.toml (kadomo-omniwm)
@@ -138,13 +138,22 @@ fi
 
 # --- the first theme -----------------------------------------------------------
 
-# Purple Night (once called Tokyo Night) is no longer built in. If it was your
-# theme, and is not a whole theme of your own, you get tmac2k.
-retired() { [[ "$1" == purple-night || "$1" == tokyo-night ]] && [[ ! -e "$USER_THEMES/$1/colors.toml" ]]; }
+# Purple Night (once called Tokyo Night), Robzee84, and Synthwave are no longer
+# built in. If one was your theme, and is not a whole theme of your own, you
+# get tmac2k (Robzee84's own colors).
+retired() {
+    case "$1" in purple-night|tokyo-night|robzee84|synthwave|solaris|sora|mr-robot) ;; *) return 1 ;; esac
+    [[ ! -e "$USER_THEMES/$1/colors.toml" ]]
+}
 
-# Solaris was renamed Solaris Dark; if it was your theme, you keep it under the new name.
+# Renamed themes keep you on the new name: Solaris is Solaris Dark, and, as in
+# Ondara, Sora is Glacier and Mr. Robot is Night Shift.
 first=tmac2k
-if [[ "$(current_name 2>/dev/null)" == solaris ]] && ! theme_exists solaris; then first=solaris-dark; fi
+case "$(current_name 2>/dev/null)" in
+    solaris) theme_exists solaris || first=solaris-dark ;;
+    sora) theme_exists sora || first=glacier ;;
+    mr-robot) theme_exists mr-robot || first=night-shift ;;
+esac
 
 # The theme you have is kept: one of Kadomo's, or an external one (Kadomo
 # Menu's Omarchy themes) whose folder is still there.

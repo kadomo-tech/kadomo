@@ -170,13 +170,15 @@ final class Launcher: NSObject, NSTextFieldDelegate {
         // The provider is on but the theme is gone or unreadable: switch to
         // Kadomo for good rather than warn on every reload. A turned-off
         // provider keeps its selection for when it is turned on again.
+        // Uninstalling the theme in use lands here too: like any lost theme,
+        // the desktop goes to Kadomo's default theme.
         if resolution.fellBack, self.external?.id == activeState.activeTheme.provider {
             let lost = activeState.activeTheme.themeId
             selectNative(store.config.theme)
             // Its files may be gone, and the desktop may still be showing them.
-            if themesDesktop { DesktopThemes.restoreNative() }
-            Log.error("theme \(lost) unavailable; using the Kadomo theme")
-            toast.show("Theme \(lost) is unavailable · using the Kadomo theme", style: style, color: style.warning, on: nil)
+            if themesDesktop { DesktopThemes.applyNative(DesktopThemes.defaultTheme) }
+            Log.error("theme \(lost) unavailable; using the default theme")
+            toast.show("Theme \(lost) is gone · back to the default theme", style: style, color: style.warning, on: nil)
         }
     }
 
@@ -190,6 +192,7 @@ final class Launcher: NSObject, NSTextFieldDelegate {
         provider.notify = { [weak self] message, isError in self?.show(message: message, error: isError) }
         provider.activate = { [weak self] id in self?.setExternalTheme(id) }
         provider.themeGeneration = { [weak self] in self?.themeGeneration ?? 0 }
+        provider.kadomoThemeNames = { [weak self] in self.map { Set($0.kadomoThemeRows.keys) } ?? [] }
         external = provider
         if readyAt != nil { provider.start() }
     }
@@ -308,7 +311,17 @@ final class Launcher: NSObject, NSTextFieldDelegate {
     private func refreshStaticSources() {
         let userCommands = store.userItems.filter { $0.source == "user" }
         sources["user"] = userCommands
-        sources["kadomo"] = store.userItems.filter { $0.source == "kadomo" }
+        // One Themes list: Kadomo's rows sort by name with the Omarchy ones
+        // (the theme manager floats the current one up), and while an Omarchy
+        // theme is active none of them is the current one.
+        let omarchyActive = activeState.activeTheme.provider != .kadomo
+        sources["kadomo"] = store.userItems.filter { $0.source == "kadomo" }.map { item in
+            guard item.parent == Categories.themes, Self.kadomoThemeName(item) != nil else { return item }
+            var item = item
+            item.order = 0
+            if omarchyActive, item.hint == "current" { item.hint = nil }
+            return item
+        }
         // With Kadomo's desktop themes, a theme always styles every app, so the
         // items for the launcher's own themes are left out.
         let appearance = SystemProvider.appearance().filter { !kadomoThemes || !SystemProvider.launcherThemeItems.contains($0.id) }
@@ -316,6 +329,22 @@ final class Launcher: NSObject, NSTextFieldDelegate {
         let active = activeState.activeTheme
         sources["external"] = external?.items(activeThemeID: active.provider == external?.id ? active.themeId : nil) ?? []
         refreshMetaSource()
+    }
+
+    /// The desktop theme a Kadomo Themes row applies (`theme-set <name>`), if it is one.
+    private static func kadomoThemeName(_ item: Item) -> String? {
+        guard case .exec(let path, let args) = item.action, (path as NSString).lastPathComponent == "theme-set",
+              args.count == 1, let name = args.first, !name.hasPrefix("-") else { return nil }
+        return name
+    }
+
+    /// Kadomo's desktop themes by name, each with its row in Appearance › Themes.
+    private var kadomoThemeRows: [String: Item] {
+        var rows: [String: Item] = [:]
+        for item in store.userItems where item.source == "kadomo" && item.parent == Categories.themes {
+            if let name = Self.kadomoThemeName(item) { rows[name] = item }
+        }
+        return rows
     }
 
     /// Whether Kadomo lists its desktop themes under Appearance › Themes. Picking
@@ -338,12 +367,6 @@ final class Launcher: NSObject, NSTextFieldDelegate {
                 subtitle: broken.map { "Invalid: \($0.message)" } ?? (source.builtin ? "Built-in theme" : (source.file as NSString).abbreviatingWithTildeInPath),
                 parent: Categories.themes, icon: .symbol("swatchpalette"), keywords: ["theme", id],
                 action: .builtin("theme.set:\(id)"), keepOpen: true, order: order, source: "meta"))
-        }
-        // Another provider is styling the launcher: one step back to Kadomo's own.
-        if activeState.activeTheme.provider != .kadomo {
-            items.append(Item(id: "theme-provider:kadomo", title: "Use Kadomo Theme", subtitle: "Instead of the \(theme.name) theme",
-                              parent: Categories.themes, icon: .symbol("arrow.uturn.backward"), keywords: ["theme", "kadomo", "reset", "default"],
-                              action: .builtin("theme.provider:kadomo"), keepOpen: true, order: -2, source: "meta"))
         }
         items += SystemProvider.keybinds(keys: keymap, hotkey: store.config.hotkey, prefixes: store.config.prefixes) { [weak self] id in
             self?.model.catalog.item(id)?.title ?? UserCommands.titleFromID(id)
@@ -719,6 +742,16 @@ final class Launcher: NSObject, NSTextFieldDelegate {
             NSApp.terminate(nil)
         case "theme.set":
             setTheme(arg)
+            return true
+        case "theme.kadomo":
+            // An Omarchy theme Kadomo already includes: apply Kadomo's copy.
+            guard let row = kadomoThemeRows[arg] else {
+                report("Kadomo has no theme named \(arg)", screen: panel.screen)
+                return true
+            }
+            Executor.run(row.action, title: row.title) { [weak self] error in
+                if let error { self?.report(error, screen: nil) }
+            }
             return true
         case "theme.provider":
             // Back to Kadomo's own theme: the one config.toml names.

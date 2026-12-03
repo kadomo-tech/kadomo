@@ -744,3 +744,21 @@ struct LiveUpstreamTests {
         #expect(result == .upToDate)
     }
 }
+
+@Suite struct MenuTitleTests {
+    @Test func prefixesOmarchy() {
+        #expect(OmarchyNames.menuTitle("Tokyo Night", official: true, officialNames: ["Tokyo Night"]) == "Omarchy Tokyo Night")
+        #expect(OmarchyNames.menuTitle("Lumon", official: false, officialNames: ["Tokyo Night"]) == "Omarchy Lumon")
+    }
+
+    @Test func neverDoublesThePrefix() {
+        #expect(OmarchyNames.menuTitle("Omarchy Lumon", official: false, officialNames: []) == "Omarchy Lumon")
+        #expect(OmarchyNames.menuTitle("omarchy nord", official: true, officialNames: []) == "Omarchy nord")
+    }
+
+    @Test func communityClashGetsSuffix() {
+        #expect(OmarchyNames.menuTitle("Nord", official: false, officialNames: ["Nord"]) == "Omarchy Nord (Community)")
+        #expect(OmarchyNames.menuTitle("nord", official: false, officialNames: ["Nord"]) == "Omarchy nord (Community)")
+        #expect(OmarchyNames.menuTitle("Nord", official: true, officialNames: ["Nord"]) == "Omarchy Nord")
+    }
+}

@@ -208,7 +208,7 @@ kadomo-menu theme list
 kadomo-menu theme set kadomo-terminal
 ```
 
-Or pick one under Appearance › Kadomo Themes: switching is live. Presets:
+Or pick one under Appearance › Themes: switching is live. Presets:
 **Kadomo Dark** (default, JetBrainsMono Nerd Font), **Kadomo Minimal** (system font, blur, follows
 light/dark), **Kadomo Terminal** (dense, monospaced, no icons), and
 **Kadomo Light**. Make your own in `~/.config/kadomo-menu/themes/<name>.toml`
@@ -218,13 +218,14 @@ Customize Current Theme writes a starter file. Reference:
 
 ### Omarchy themes
 
-Appearance › Omarchy Themes browses Omarchy's official themes and the
-community catalog, installs from Git or a folder, previews a theme while it
-is selected, and applies it: to the launcher, and with the theme manager to
-every app it styles (Ghostty, btop, Neovim, Vim, ...) and the wallpaper. It is a separate theme
-library with its own storage; Kadomo's themes never depend on it, and
-`[omarchy] enabled = false` turns it off. Back to Kadomo's theme with Use
-Kadomo Theme or any Kadomo theme. Details, safety, and limits:
+Appearance › Import Omarchy Themes installs Omarchy's official themes and
+the community catalog (one at a time or all at once), or a theme from Git or
+a folder. Imported themes join Kadomo's own in Appearance › Themes, named
+"Omarchy <Name>"; applying one styles the launcher, and with the theme manager
+every app it styles (Ghostty, btop, Neovim, Vim, ...) and the wallpaper.
+Appearance › Uninstall Custom Themes removes one, or all of them. They are kept in a
+separate library with its own storage; Kadomo's themes never depend on it,
+and `[omarchy] enabled = false` turns it off. Details, safety, and limits:
 [docs/OMARCHY.md](docs/OMARCHY.md).
 
 ```bash
@@ -241,7 +242,7 @@ The same app runs standalone or inside Kadomo. With `[kadomo] mode = "auto"`
 - `~/.config/kadomo/current/theme/kadomo-menu.toml`: the desktop's current
   theme for the launcher. Select it with `theme = "kadomo"`; it changes
   live when Kadomo switches themes. When Kadomo lists its desktop themes under
-  Appearance › Kadomo Themes, those are the only Kadomo themes offered: each styles every
+  Appearance › Themes, those are the only Kadomo themes offered: each styles every
   app, the launcher included, and Customize Current Theme and Open Themes
   Folder are left out.
 - `~/.config/kadomo/menu/commands/*.toml`: commands and categories Kadomo

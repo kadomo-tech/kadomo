@@ -19,6 +19,9 @@ protocol ExternalThemeProvider: AnyObject {
     /// Bumped by the launcher on every theme change, so a slow install does not
     /// override a choice made while it ran.
     var themeGeneration: (() -> Int)? { get set }
+    /// The names of Kadomo's own desktop themes (`tokyo-night`), so an
+    /// Omarchy theme Kadomo already includes is not offered twice.
+    var kadomoThemeNames: (() -> Set<String>)? { get set }
 
     /// Called once the launcher is up; never on the startup path.
     func start()
@@ -62,8 +65,14 @@ enum ThemeProviders {
 }
 
 /// Omarchy's category ids, known to the launcher only for tests and the CLI.
+/// Installed Omarchy themes are listed in Appearance › Themes (`Categories.themes`)
+/// beside Kadomo's own; these sections only add and remove them.
 enum OmarchyCategory {
+    /// Appearance › Import Omarchy Themes.
     static let root = "appearance/omarchy"
-    static let installed = root + "/installed"
+    static let official = root + "/official"
+    static let community = root + "/community"
     static let git = root + "/git"
+    /// Appearance › Uninstall Custom Themes.
+    static let uninstall = "appearance/omarchy-uninstall"
 }
